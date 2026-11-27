@@ -1195,6 +1195,67 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 670835390}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &690574141
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 22
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 539989043125866778, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6681910113011624756, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: m_Name
+      value: WormSwarm
+      objectReference: {fileID: 0}
+    - target: {fileID: 8205844016902781675, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+      propertyPath: showStats
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
 --- !u!1001 &746969498
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2134,60 +2195,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1258718989}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1263998845
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1263998846}
-  - component: {fileID: 1263998847}
-  m_Layer: 0
-  m_Name: WormSwarm
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1263998846
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1263998845}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 22}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1263998847
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1263998845}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa225570ceeec7644924eda5c3b1b26e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.WormSwarm.WormSwarmController
-  settings: {fileID: 11400000, guid: 7a3eefdb2df486f46b36af6e15ea85cc, type: 2}
-  material: {fileID: 2100000, guid: b07137122daca7846aec0dc0cdb1d895, type: 2}
-  target: {fileID: 0}
-  targetTag: Player
-  spawnOnStart: 1
-  drawPoints: 0
-  drawConstraints: 0
-  drawTargets: 0
-  drawBounds: 1
-  showStats: 1
 --- !u!1 &1325672854
 GameObject:
   m_ObjectHideFlags: 0
@@ -3190,4 +3197,4 @@ SceneRoots:
   - {fileID: 1238224552}
   - {fileID: 226518180}
   - {fileID: 746969498}
-  - {fileID: 1263998846}
+  - {fileID: 690574141}

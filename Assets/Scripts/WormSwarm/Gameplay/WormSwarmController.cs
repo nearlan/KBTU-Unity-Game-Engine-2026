@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RUSH.Core;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -26,6 +27,12 @@ namespace RUSH.WormSwarm
         private EnvironmentCollisionSolver environment;
         private CharacterController targetController;
         private SwarmNavigation navigation;
+        private SwarmHitDetection hitDetection;
+        private IDamageable targetDamageable;
+        private Vector3 obstacleStart;
+        private Vector3 obstacleEnd;
+        private float obstacleRadius;
+        private bool hasObstacle;
         private float accumulator;
         private float simulationTime;
 
@@ -35,6 +42,8 @@ namespace RUSH.WormSwarm
         public SwarmStats Stats => Simulation?.Stats ?? default;
         public SwarmAI AI { get; private set; }
         public SwarmState State => AI?.State ?? SwarmState.Idle;
+        public SwarmHealth Health { get; private set; }
+        public SwarmAttack Attack { get; private set; }
         public bool IsSpawned => Simulation != null;
 
         private void Start()
@@ -47,7 +56,10 @@ namespace RUSH.WormSwarm
             }
 
             if (target != null)
+            {
                 targetController = target.GetComponentInParent<CharacterController>();
+                targetDamageable = target.GetComponentInParent<IDamageable>();
+            }
 
             if (spawnOnStart)
                 Spawn(settings.wormCount, settings.pointsPerWorm);
@@ -84,11 +96,39 @@ namespace RUSH.WormSwarm
             }
 
             meshRenderer.Initialize(Simulation, material);
+
+            if (hitDetection != null)
+                ShootableRegistry.Unregister(hitDetection);
+
+            Health = new SwarmHealth(Simulation, meshRenderer);
+            Health.Died += HandleColonyDied;
+            Attack = new SwarmAttack(Simulation, gameObject);
+            hitDetection = new SwarmHitDetection(Simulation, Health);
+            if (isActiveAndEnabled)
+                ShootableRegistry.Register(hitDetection);
+        }
+
+        private void OnEnable()
+        {
+            if (hitDetection != null)
+                ShootableRegistry.Register(hitDetection);
+        }
+
+        private void OnDisable()
+        {
+            if (hitDetection != null)
+                ShootableRegistry.Unregister(hitDetection);
+        }
+
+        private void HandleColonyDied()
+        {
+            Simulation.ClearObstacles();
+            AI.Step(Simulation, false, Vector3.zero, 0f, simulationTime);
         }
 
         private void Update()
         {
-            if (Simulation == null)
+            if (Simulation == null || Health.IsDead)
                 return;
 
             stopwatch.Restart();
@@ -103,6 +143,9 @@ namespace RUSH.WormSwarm
                 AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, step, simulationTime);
                 Simulation.Step(step);
                 simulationTime += step;
+
+                if (hasObstacle)
+                    Attack.Update(targetDamageable, obstacleStart, obstacleEnd, obstacleRadius, simulationTime);
                 accumulator -= step;
                 steps++;
             }
@@ -130,7 +173,7 @@ namespace RUSH.WormSwarm
 
         protected virtual bool HasLiveTarget()
         {
-            return target != null && target.gameObject.activeInHierarchy;
+            return target != null && target.gameObject.activeInHierarchy && (targetDamageable == null || !targetDamageable.IsDead);
         }
 
         private void OnDestroy()
@@ -141,7 +184,8 @@ namespace RUSH.WormSwarm
 
         private void UpdateTargetObstacle()
         {
-            if (targetController == null || !targetController.enabled)
+            hasObstacle = targetController != null && targetController.enabled;
+            if (!hasObstacle)
             {
                 Simulation.ClearObstacles();
                 return;
@@ -153,7 +197,10 @@ namespace RUSH.WormSwarm
             float radius = targetController.radius * scale;
             float halfSegment = Mathf.Max(0f, targetController.height * Mathf.Abs(body.lossyScale.y) * 0.5f - radius);
             Vector3 up = body.up * halfSegment;
-            Simulation.SetObstacle(0, center - up, center + up, radius);
+            obstacleStart = center - up;
+            obstacleEnd = center + up;
+            obstacleRadius = radius;
+            Simulation.SetObstacle(0, obstacleStart, obstacleEnd, obstacleRadius);
         }
 
         private void OnGUI()
@@ -163,7 +210,7 @@ namespace RUSH.WormSwarm
 
             SwarmStats stats = Simulation.Stats;
             GUI.Label(new Rect(10f, 10f, 460f, 160f),
-                $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m\n" +
+                $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
                 $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}\n" +
