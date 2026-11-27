@@ -21,6 +21,7 @@ namespace RUSH.WormSwarm
         private static readonly ProfilerMarker FrictionMarker = new("WormSwarm.Friction");
 
         private readonly Vector3[] accelerations;
+        private readonly PointCollisionSolver pointCollisions;
         private readonly CapsuleObstacle[] obstacles = new CapsuleObstacle[MaxObstacles];
         private float time;
 
@@ -48,6 +49,8 @@ namespace RUSH.WormSwarm
             Grounded = new byte[PointCount];
             ContactNormals = new Vector3[PointCount];
             accelerations = new Vector3[PointCount];
+            Grid = new SpatialHashGrid(PointCount, settings.GridBucketsPowerOfTwo, settings.gridCellSize);
+            pointCollisions = new PointCollisionSolver(PointCount);
         }
 
         public WormSwarmSettings Settings { get; }
@@ -67,6 +70,10 @@ namespace RUSH.WormSwarm
         public byte[] Grounded { get; }
         public Vector3[] ContactNormals { get; }
 
+        public SpatialHashGrid Grid { get; }
+        public bool WormCollisionsEnabled { get; set; } = true;
+        public int CollisionPairs => pointCollisions.PairCount;
+        public int CollisionPairOverflow => pointCollisions.Overflow;
         public IEnvironmentCollider Environment { get; set; }
         public IEnvironmentCollider SecondaryEnvironment { get; set; }
         public int ObstacleCount { get; private set; }
@@ -209,6 +216,13 @@ namespace RUSH.WormSwarm
             float damping = 1f - Mathf.Exp(-Settings.damping * deltaTime);
             VerletSolver.Integrate(Positions, Previous, accelerations, PointActive, PointCount, deltaTime, damping, Settings.maxPointSpeed);
 
+            if (WormCollisionsEnabled)
+            {
+                Grid.CellSize = Settings.gridCellSize;
+                Grid.Build(Positions, PointActive, PointCount);
+                pointCollisions.CollectPairs(this, Grid, Settings.PairMargin);
+            }
+
             using (ConstraintsMarker.Auto())
             {
                 float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
@@ -223,6 +237,9 @@ namespace RUSH.WormSwarm
                         ConstraintSolver.SolveWorm(Positions, InverseMass, worm.FirstPoint, worm.PointCount,
                             worm.SegmentLength, worm.SegmentLength * bendRest, Settings.bendingStiffness);
                     }
+
+                    if (WormCollisionsEnabled)
+                        pointCollisions.Solve(this, Settings.collisionStiffness);
 
                     SolveObstacles();
                 }

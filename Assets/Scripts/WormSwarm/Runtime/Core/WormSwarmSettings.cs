@@ -79,7 +79,7 @@ namespace RUSH.WormSwarm
         public LayerMask environmentMask = ~0;
 
         [Header("Spatial Grid")]
-        [Tooltip("Cell size of the worm-to-worm spatial hash. Must be at least twice the largest point radius.")]
+        [Tooltip("Cell size of the worm-to-worm spatial hash. Must be at least twice the largest point radius plus the pair margin.")]
         [Min(0.01f)] public float gridCellSize = 0.25f;
         [Tooltip("Number of hash buckets. Rounded up to a power of two.")]
         [Min(64)] public int gridBuckets = 16384;
@@ -138,14 +138,16 @@ namespace RUSH.WormSwarm
         [Range(0f, 0.5f)] public float colorVariation = 0.15f;
 
         public float MaxPointRadius => bodyRadius * (1f + bodyRadiusVariation);
+        public float PairMargin => MaxPointRadius * 0.5f;
+        public float MinimumGridCellSize => 2f * MaxPointRadius + PairMargin;
         public int GridBucketsPowerOfTwo => Mathf.NextPowerOfTwo(Mathf.Max(64, gridBuckets));
 
         public bool Validate(out string message)
         {
             StringBuilder errors = new();
 
-            if (gridCellSize < 2f * MaxPointRadius)
-                errors.AppendLine($"Grid cell size {gridCellSize:0.###} is smaller than twice the largest point radius ({2f * MaxPointRadius:0.###}).");
+            if (gridCellSize < MinimumGridCellSize)
+                errors.AppendLine($"Grid cell size {gridCellSize:0.###} is smaller than the minimum {MinimumGridCellSize:0.###} for the largest point radius.");
 
             if (segmentLength < MaxPointRadius * 0.5f)
                 errors.AppendLine("Segment length is much smaller than the body radius; worms will be unstable.");
@@ -166,7 +168,7 @@ namespace RUSH.WormSwarm
         private void OnValidate()
         {
             pointsPerWorm = Mathf.Clamp(pointsPerWorm, MinPointsPerWorm, MaxPointsPerWorm);
-            gridCellSize = Mathf.Max(gridCellSize, 2f * MaxPointRadius);
+            gridCellSize = Mathf.Max(gridCellSize, MinimumGridCellSize);
             maxAttackDamage = Mathf.Max(maxAttackDamage, attackDamage);
 
             if (!Validate(out string message))
