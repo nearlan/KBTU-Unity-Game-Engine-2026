@@ -1,0 +1,176 @@
+using System.Text;
+using UnityEngine;
+
+namespace RUSH.WormSwarm
+{
+    [CreateAssetMenu(menuName = "RUSH/Enemies/Worm Swarm Settings", fileName = "WormSwarmSettings")]
+    public class WormSwarmSettings : ScriptableObject
+    {
+        public const int MinPointsPerWorm = 4;
+        public const int MaxPointsPerWorm = 16;
+
+        [Header("Colony")]
+        [Tooltip("Number of worms spawned by the colony.")]
+        [Range(1, 1000)] public int wormCount = 100;
+        [Tooltip("Simulation points per worm. 8-12 gives a good balance of shape and cost.")]
+        [Range(MinPointsPerWorm, MaxPointsPerWorm)] public int pointsPerWorm = 10;
+        [Tooltip("Seed for the per-worm random variation.")]
+        public int seed = 12345;
+        [Tooltip("Radius of the disc the worms are spawned in.")]
+        [Min(0.1f)] public float spawnRadius = 3f;
+
+        [Header("Body")]
+        [Tooltip("Rest distance between neighbouring points, in metres.")]
+        [Min(0.01f)] public float segmentLength = 0.12f;
+        [Tooltip("Relative random variation of the segment length per worm.")]
+        [Range(0f, 0.5f)] public float segmentLengthVariation = 0.15f;
+        [Tooltip("Collision and visual radius of the thickest body point, in metres.")]
+        [Min(0.005f)] public float bodyRadius = 0.07f;
+        [Tooltip("Relative random variation of the body radius per worm.")]
+        [Range(0f, 0.5f)] public float bodyRadiusVariation = 0.2f;
+        [Tooltip("Radius multiplier at the head and tail.")]
+        [Range(0.1f, 1f)] public float headTaper = 0.75f;
+        [Range(0.1f, 1f)] public float tailTaper = 0.35f;
+
+        [Header("Movement")]
+        [Tooltip("Target crawling speed of the head, in m/s.")]
+        [Min(0f)] public float moveSpeed = 2f;
+        [Tooltip("Relative random variation of the speed per worm.")]
+        [Range(0f, 0.8f)] public float moveSpeedVariation = 0.3f;
+        [Tooltip("Speed multiplier while attacking the target.")]
+        [Min(0f)] public float attackSpeedMultiplier = 1.4f;
+        [Tooltip("Steering acceleration of the head towards its target, in m/s^2.")]
+        [Min(0f)] public float acceleration = 14f;
+        [Tooltip("Forward push applied to every body point along the body, in m/s^2.")]
+        [Min(0f)] public float bodyPush = 4f;
+        [Tooltip("Lateral acceleration of the travelling body wave, in m/s^2.")]
+        [Min(0f)] public float wiggleAmplitude = 9f;
+        [Tooltip("Frequency of the body wave, in Hz.")]
+        [Min(0f)] public float wiggleFrequency = 2.2f;
+        [Tooltip("Relative random variation of the wiggle frequency per worm.")]
+        [Range(0f, 0.8f)] public float wiggleFrequencyVariation = 0.35f;
+        [Tooltip("Phase shift of the body wave between neighbouring points, in radians.")]
+        [Range(0f, 3.14f)] public float wavePhasePerPoint = 0.7f;
+
+        [Header("Physics")]
+        [Tooltip("Gravity acceleration, in m/s^2.")]
+        public Vector3 gravity = new(0f, -14f, 0f);
+        [Tooltip("Velocity damping per step (0 = none, 1 = full stop).")]
+        [Range(0f, 0.5f)] public float damping = 0.02f;
+        [Tooltip("Maximum speed of any point, in m/s.")]
+        [Min(0.1f)] public float maxPointSpeed = 8f;
+        [Tooltip("Fixed simulation step, in seconds.")]
+        [Range(1f / 240f, 1f / 20f)] public float fixedTimestep = 1f / 60f;
+        [Tooltip("Substeps per fixed step.")]
+        [Range(1, 8)] public int substeps = 2;
+        [Tooltip("Constraint solver iterations per substep.")]
+        [Range(1, 16)] public int solverIterations = 4;
+        [Tooltip("Maximum fixed steps per rendered frame, to avoid a spiral of death.")]
+        [Range(1, 10)] public int maxStepsPerFrame = 3;
+        [Tooltip("Stiffness of the bending constraint between points i and i+2.")]
+        [Range(0f, 1f)] public float bendingStiffness = 0.15f;
+        [Tooltip("Fraction of the worm-to-worm overlap resolved per iteration.")]
+        [Range(0f, 1f)] public float collisionStiffness = 0.7f;
+        [Tooltip("Friction along the body on surfaces.")]
+        [Range(0f, 1f)] public float frictionAlong = 0.06f;
+        [Tooltip("Friction across the body on surfaces. Higher than along-body friction lets the body wave propel the worm.")]
+        [Range(0f, 1f)] public float frictionLateral = 0.45f;
+        [Tooltip("Layers the worms collide with.")]
+        public LayerMask environmentMask = ~0;
+
+        [Header("Spatial Grid")]
+        [Tooltip("Cell size of the worm-to-worm spatial hash. Must be at least twice the largest point radius.")]
+        [Min(0.01f)] public float gridCellSize = 0.25f;
+        [Tooltip("Number of hash buckets. Rounded up to a power of two.")]
+        [Min(64)] public int gridBuckets = 16384;
+
+        [Header("Navigation")]
+        [Tooltip("Seconds between path recalculations.")]
+        [Min(0.05f)] public float navigationUpdateInterval = 0.5f;
+        [Tooltip("A path corner closer than this to a group centre is skipped.")]
+        [Min(0.1f)] public float waypointReachDistance = 1.5f;
+        [Tooltip("Radius of the personal offset of each worm around the shared waypoint.")]
+        [Min(0f)] public float formationSpread = 1.2f;
+        [Tooltip("Heads closer than this belong to the same navigation group.")]
+        [Min(0.1f)] public float groupLinkDistance = 2.5f;
+        [Tooltip("Maximum number of separately navigating groups.")]
+        [Range(1, 8)] public int maxNavigationGroups = 4;
+        [Tooltip("Seconds without progress before a worm tries to unstick itself.")]
+        [Min(0.1f)] public float stuckTime = 1.5f;
+
+        [Header("Behaviour")]
+        [Tooltip("The colony notices the target within this distance.")]
+        [Min(0f)] public float detectionRadius = 30f;
+        [Tooltip("Seconds without the target in range before the colony gives up searching.")]
+        [Min(0f)] public float searchTime = 6f;
+        [Tooltip("Worms farther than this from the main group regroup.")]
+        [Min(0.5f)] public float regroupRadius = 8f;
+        [Tooltip("The colony starts attacking when its closest worm is within this distance of the target.")]
+        [Min(0f)] public float attackRange = 2.5f;
+
+        [Header("Combat")]
+        [Tooltip("Health of a single worm.")]
+        [Min(1f)] public float healthPerWorm = 20f;
+        [Tooltip("Damage per worm touching the target, per attack.")]
+        [Min(0f)] public float attackDamage = 2f;
+        [Tooltip("Upper limit of damage dealt by the whole colony per attack.")]
+        [Min(0f)] public float maxAttackDamage = 20f;
+        [Tooltip("Seconds between colony attacks.")]
+        [Min(0.05f)] public float attackCooldown = 0.75f;
+        [Tooltip("A worm head within this distance of the target surface counts as touching.")]
+        [Min(0f)] public float contactDistance = 0.15f;
+        [Tooltip("Hit radius multiplier for weapon raycasts, so thin worms are not too hard to hit.")]
+        [Min(1f)] public float hitRadiusScale = 1.6f;
+        [Tooltip("Velocity added to the hit worm along the shot direction, in m/s.")]
+        [Min(0f)] public float hitImpulse = 3f;
+
+        [Header("Rendering")]
+        [Tooltip("Vertices per body ring. 4-6 gives a low-poly look.")]
+        [Range(3, 8)] public int meshSides = 5;
+        public Color[] palette =
+        {
+            new(0.32f, 0.05f, 0.07f),
+            new(0.2f, 0.04f, 0.12f),
+            new(0.12f, 0.06f, 0.1f),
+            new(0.4f, 0.09f, 0.08f)
+        };
+        [Tooltip("Random brightness variation per worm.")]
+        [Range(0f, 0.5f)] public float colorVariation = 0.15f;
+
+        public float MaxPointRadius => bodyRadius * (1f + bodyRadiusVariation);
+        public int GridBucketsPowerOfTwo => Mathf.NextPowerOfTwo(Mathf.Max(64, gridBuckets));
+
+        public bool Validate(out string message)
+        {
+            StringBuilder errors = new();
+
+            if (gridCellSize < 2f * MaxPointRadius)
+                errors.AppendLine($"Grid cell size {gridCellSize:0.###} is smaller than twice the largest point radius ({2f * MaxPointRadius:0.###}).");
+
+            if (segmentLength < MaxPointRadius * 0.5f)
+                errors.AppendLine("Segment length is much smaller than the body radius; worms will be unstable.");
+
+            if (tailTaper > 1f || headTaper > 1f)
+                errors.AppendLine("Tapers must not exceed 1.");
+
+            if (palette == null || palette.Length == 0)
+                errors.AppendLine("Palette needs at least one color.");
+
+            if ((long)wormCount * (pointsPerWorm * meshSides + 2) > int.MaxValue / 4)
+                errors.AppendLine("Mesh would be too large.");
+
+            message = errors.ToString();
+            return errors.Length == 0;
+        }
+
+        private void OnValidate()
+        {
+            pointsPerWorm = Mathf.Clamp(pointsPerWorm, MinPointsPerWorm, MaxPointsPerWorm);
+            gridCellSize = Mathf.Max(gridCellSize, 2f * MaxPointRadius);
+            maxAttackDamage = Mathf.Max(maxAttackDamage, attackDamage);
+
+            if (!Validate(out string message))
+                Debug.LogWarning($"[WormSwarmSettings] {name}: {message}", this);
+        }
+    }
+}

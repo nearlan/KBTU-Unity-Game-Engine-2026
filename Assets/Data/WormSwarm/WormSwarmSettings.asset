@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8972cdb6827214847807d66cbdc8f4a6, type: 3}
+  m_Name: WormSwarmSettings
+  m_EditorClassIdentifier: RUSH.WormSwarm::RUSH.WormSwarm.WormSwarmSettings
+  wormCount: 100
+  pointsPerWorm: 10
+  seed: 12345
+  spawnRadius: 3
+  segmentLength: 0.12
+  segmentLengthVariation: 0.15
+  bodyRadius: 0.07
+  bodyRadiusVariation: 0.2
+  headTaper: 0.75
+  tailTaper: 0.35
+  moveSpeed: 2
+  moveSpeedVariation: 0.3
+  attackSpeedMultiplier: 1.4
+  acceleration: 14
+  bodyPush: 4
+  wiggleAmplitude: 9
+  wiggleFrequency: 2.2
+  wiggleFrequencyVariation: 0.35
+  wavePhasePerPoint: 0.7
+  gravity: {x: 0, y: -14, z: 0}
+  damping: 0.02
+  maxPointSpeed: 8
+  fixedTimestep: 0.016666668
+  substeps: 2
+  solverIterations: 4
+  maxStepsPerFrame: 3
+  bendingStiffness: 0.15
+  collisionStiffness: 0.7
+  frictionAlong: 0.06
+  frictionLateral: 0.45
+  environmentMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  gridCellSize: 0.25
+  gridBuckets: 16384
+  navigationUpdateInterval: 0.5
+  waypointReachDistance: 1.5
+  formationSpread: 1.2
+  groupLinkDistance: 2.5
+  maxNavigationGroups: 4
+  stuckTime: 1.5
+  detectionRadius: 30
+  searchTime: 6
+  regroupRadius: 8
+  attackRange: 2.5
+  healthPerWorm: 20
+  attackDamage: 2
+  maxAttackDamage: 20
+  attackCooldown: 0.75
+  contactDistance: 0.15
+  hitRadiusScale: 1.6
+  hitImpulse: 3
+  meshSides: 5
+  palette:
+  - {r: 0.32, g: 0.05, b: 0.07, a: 1}
+  - {r: 0.2, g: 0.04, b: 0.12, a: 1}
+  - {r: 0.12, g: 0.06, b: 0.1, a: 1}
+  - {r: 0.4, g: 0.09, b: 0.08, a: 1}
+  colorVariation: 0.15
