@@ -129,10 +129,10 @@ namespace RUSH.WormSwarm
         [Range(3, 8)] public int meshSides = 5;
         public Color[] palette =
         {
-            new(0.32f, 0.05f, 0.07f),
-            new(0.2f, 0.04f, 0.12f),
-            new(0.12f, 0.06f, 0.1f),
-            new(0.4f, 0.09f, 0.08f)
+            new(0.2f, 0.025f, 0.04f),
+            new(0.13f, 0.025f, 0.085f),
+            new(0.06f, 0.03f, 0.05f),
+            new(0.26f, 0.045f, 0.04f)
         };
         [Tooltip("Random brightness variation per worm.")]
         [Range(0f, 0.5f)] public float colorVariation = 0.15f;

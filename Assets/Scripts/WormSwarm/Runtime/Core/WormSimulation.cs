@@ -105,7 +105,7 @@ namespace RUSH.WormSwarm
                     Speed = s.moveSpeed * (1f + Range(random, -s.moveSpeedVariation, s.moveSpeedVariation)),
                     WiggleFrequency = s.wiggleFrequency * (1f + Range(random, -s.wiggleFrequencyVariation, s.wiggleFrequencyVariation)),
                     Phase = Range(random, 0f, Mathf.PI * 2f),
-                    Color = PickColor(random),
+                    PaletteU = (random.Next(WormPalette.Variants) + 0.5f) / WormPalette.Variants,
                     Alive = true,
                     Health = s.healthPerWorm,
                     SpeedMultiplier = 1f,
@@ -359,14 +359,6 @@ namespace RUSH.WormSwarm
         {
             float length = vector.magnitude;
             return length > 1e-6f ? vector / length : fallback;
-        }
-
-        private Color32 PickColor(System.Random random)
-        {
-            Color[] palette = Settings.palette;
-            Color color = palette != null && palette.Length > 0 ? palette[random.Next(palette.Length)] : new Color(0.3f, 0.05f, 0.07f);
-            float brightness = 1f + Range(random, -Settings.colorVariation, Settings.colorVariation);
-            return (Color32)(color * brightness);
         }
 
         private static Vector3 RandomOffset(System.Random random, float radius)

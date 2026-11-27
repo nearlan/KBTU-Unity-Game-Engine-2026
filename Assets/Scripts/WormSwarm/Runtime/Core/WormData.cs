@@ -11,7 +11,7 @@ namespace RUSH.WormSwarm
         public float Speed;
         public float WiggleFrequency;
         public float Phase;
-        public Color32 Color;
+        public float PaletteU;
 
         public bool Alive;
         public float Health;
