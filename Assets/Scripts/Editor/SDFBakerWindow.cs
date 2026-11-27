@@ -24,7 +24,7 @@ namespace RUSH.EditorTools
         private float sliceHeight = 0.1f;
         private int maxSlicePoints = 20000;
 
-        [MenuItem("Tools/RUSH/Worm Swarm/SDF Baker")]
+        [MenuItem("Tools/RUSH/Worm Swarm SDF Baker")]
         public static void Open()
         {
             GetWindow<SDFBakerWindow>("Worm SDF Baker");
