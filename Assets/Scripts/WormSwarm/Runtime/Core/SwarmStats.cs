@@ -7,6 +7,7 @@ namespace RUSH.WormSwarm
         public int CollisionChecks;
         public int ResolvedCollisions;
         public int EnvironmentQueries;
+        public int SdfPoints;
         public int StepsLastFrame;
         public float SimulationMilliseconds;
         public float RenderingMilliseconds;

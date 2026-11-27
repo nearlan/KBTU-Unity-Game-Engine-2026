@@ -25,6 +25,8 @@ namespace RUSH.WormSwarm
         private readonly Stopwatch stopwatch = new();
         private WormMeshRenderer meshRenderer;
         private EnvironmentCollisionSolver environment;
+        private EnvironmentCollisionSolver dynamicEnvironment;
+        private readonly System.Collections.Generic.List<WormSdfData> sdfVolumes = new();
         private CharacterController targetController;
         private SwarmNavigation navigation;
         private SwarmHitDetection hitDetection;
@@ -77,10 +79,14 @@ namespace RUSH.WormSwarm
                 Debug.LogWarning("[WormSwarm] " + message, this);
 
             environment?.Dispose();
-            environment = new EnvironmentCollisionSolver(settings.environmentMask, target != null ? target.root : null);
+            dynamicEnvironment?.Dispose();
+            Transform ignored = target != null ? target.root : null;
+            environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored);
+            dynamicEnvironment = settings.dynamicObstacleMask != 0 ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored) : null;
             Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
             {
-                Environment = environment
+                Environment = CreateStaticEnvironment(),
+                SecondaryEnvironment = dynamicEnvironment
             };
             Simulation.Spawn(transform.position, settings.spawnRadius, settings.seed);
             navigation = new SwarmNavigation(settings.maxNavigationGroups);
@@ -176,10 +182,27 @@ namespace RUSH.WormSwarm
             return target != null && target.gameObject.activeInHierarchy && (targetDamageable == null || !targetDamageable.IsDead);
         }
 
+        private IEnvironmentCollider CreateStaticEnvironment()
+        {
+            sdfVolumes.Clear();
+            if (settings.useSdf)
+            {
+                foreach (WormSdfVolume volume in WormSdfVolume.Active)
+                {
+                    if (volume.TryGetData(out WormSdfData data))
+                        sdfVolumes.Add(data);
+                }
+            }
+
+            return sdfVolumes.Count > 0 ? new SdfCollisionSolver(sdfVolumes, environment) : environment;
+        }
+
         private void OnDestroy()
         {
             environment?.Dispose();
+            dynamicEnvironment?.Dispose();
             environment = null;
+            dynamicEnvironment = null;
         }
 
         private void UpdateTargetObstacle()
@@ -213,7 +236,7 @@ namespace RUSH.WormSwarm
                 $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
-                $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}\n" +
+                $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}  sdf points {stats.SdfPoints} ({sdfVolumes.Count} volumes)\n" +
                 $"Vertices {stats.MeshVertices}  triangles {stats.MeshTriangles}");
         }
 

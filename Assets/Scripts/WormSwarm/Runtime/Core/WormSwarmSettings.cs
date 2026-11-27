@@ -75,8 +75,12 @@ namespace RUSH.WormSwarm
         [Range(0f, 60f)] public float frictionAlong = 2.5f;
         [Tooltip("Surface friction rate across the body, in 1/s. Higher than along-body friction lets the body wave propel the worm.")]
         [Range(0f, 60f)] public float frictionLateral = 25f;
-        [Tooltip("Layers the worms collide with.")]
+        [Tooltip("Layers the worms collide with through physics queries, outside baked SDF volumes.")]
         public LayerMask environmentMask = ~0;
+        [Tooltip("Use baked WormSdfVolume fields for static geometry when they are present in the scene.")]
+        public bool useSdf = true;
+        [Tooltip("Layers of moving obstacles that are always checked with physics queries, also inside SDF volumes.")]
+        public LayerMask dynamicObstacleMask = 0;
 
         [Header("Spatial Grid")]
         [Tooltip("Cell size of the worm-to-worm spatial hash. Must be at least twice the largest point radius plus the pair margin.")]

@@ -40,78 +40,86 @@ namespace RUSH.WormSwarm
 
         public Transform IgnoredRoot { get; set; }
 
+        public bool Enabled => mask != 0;
+
         public void Resolve(WormSimulation simulation, float deltaTime)
         {
-            Vector3[] positions = simulation.Positions;
-            Vector3[] previous = simulation.Previous;
-            float[] radii = simulation.Radii;
+            if (!Enabled)
+                return;
+
             byte[] active = simulation.PointActive;
             int queries = 0;
 
             for (int i = 0; i < simulation.PointCount; i++)
             {
-                if (active[i] == 0)
-                    continue;
-
-                float radius = radii[i];
-                Vector3 position = positions[i];
-
-                using (SweepMarker.Auto())
-                {
-                    Vector3 start = previous[i];
-                    Vector3 motion = position - start;
-                    float distance = motion.magnitude;
-                    if (distance > radius * SweepThreshold)
-                    {
-                        queries++;
-                        Vector3 direction = motion / distance;
-                        if (Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit, distance, mask, QueryTriggerInteraction.Ignore)
-                            && hit.distance > 0f && !IsIgnored(hit.collider))
-                        {
-                            Vector3 remaining = direction * (distance - hit.distance);
-                            float into = Vector3.Dot(remaining, hit.normal);
-                            if (into < 0f)
-                                remaining -= hit.normal * into;
-
-                            position = start + direction * hit.distance + remaining + hit.normal * Skin;
-                            simulation.MarkContact(i, hit.normal);
-                        }
-                    }
-                }
-
-                using (OverlapMarker.Auto())
-                {
-                    queries++;
-                    int count = Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask, QueryTriggerInteraction.Ignore);
-                    for (int c = 0; c < count; c++)
-                    {
-                        Collider other = overlaps[c];
-                        if (IsIgnored(other))
-                            continue;
-
-                        if (other is TerrainCollider terrainCollider)
-                        {
-                            ResolveTerrain(simulation, i, terrainCollider, ref position, radius);
-                            continue;
-                        }
-
-                        probe.radius = radius + ContactMargin;
-                        Transform otherTransform = other.transform;
-                        if (Physics.ComputePenetration(probe, position, Quaternion.identity, other, otherTransform.position, otherTransform.rotation,
-                                out Vector3 push, out float depth))
-                        {
-                            float penetration = depth - ContactMargin;
-                            if (penetration > 0f)
-                                position += push * (penetration + Skin);
-                            simulation.MarkContact(i, push);
-                        }
-                    }
-                }
-
-                positions[i] = position;
+                if (active[i] != 0)
+                    queries += ResolvePoint(simulation, i);
             }
 
             simulation.Stats.EnvironmentQueries += queries;
+        }
+
+        public int ResolvePoint(WormSimulation simulation, int i)
+        {
+            Vector3[] positions = simulation.Positions;
+            float radius = simulation.Radii[i];
+            Vector3 position = positions[i];
+            int queries = 0;
+
+            using (SweepMarker.Auto())
+            {
+                Vector3 start = simulation.Previous[i];
+                Vector3 motion = position - start;
+                float distance = motion.magnitude;
+                if (distance > radius * SweepThreshold)
+                {
+                    queries++;
+                    Vector3 direction = motion / distance;
+                    if (Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit, distance, mask, QueryTriggerInteraction.Ignore)
+                        && hit.distance > 0f && !IsIgnored(hit.collider))
+                    {
+                        Vector3 remaining = direction * (distance - hit.distance);
+                        float into = Vector3.Dot(remaining, hit.normal);
+                        if (into < 0f)
+                            remaining -= hit.normal * into;
+
+                        position = start + direction * hit.distance + remaining + hit.normal * Skin;
+                        simulation.MarkContact(i, hit.normal);
+                    }
+                }
+            }
+
+            using (OverlapMarker.Auto())
+            {
+                queries++;
+                int count = Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask, QueryTriggerInteraction.Ignore);
+                for (int c = 0; c < count; c++)
+                {
+                    Collider other = overlaps[c];
+                    if (IsIgnored(other))
+                        continue;
+
+                    if (other is TerrainCollider terrainCollider)
+                    {
+                        ResolveTerrain(simulation, i, terrainCollider, ref position, radius);
+                        continue;
+                    }
+
+                    probe.radius = radius + ContactMargin;
+                    Transform otherTransform = other.transform;
+                    if (Physics.ComputePenetration(probe, position, Quaternion.identity, other, otherTransform.position, otherTransform.rotation,
+                            out Vector3 push, out float depth))
+                    {
+                        float penetration = depth - ContactMargin;
+                        if (penetration > 0f)
+                            position += push * (penetration + Skin);
+                        simulation.MarkContact(i, push);
+                    }
+                }
+            }
+
+            positions[i] = position;
+            return queries;
         }
 
         public void Dispose()

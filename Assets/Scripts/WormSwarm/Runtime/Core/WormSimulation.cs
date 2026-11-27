@@ -148,6 +148,7 @@ namespace RUSH.WormSwarm
                 Stats.CollisionChecks = 0;
                 Stats.ResolvedCollisions = 0;
                 Stats.EnvironmentQueries = 0;
+                Stats.SdfPoints = 0;
 
                 for (int s = 0; s < substeps; s++)
                     Substep(substep);
