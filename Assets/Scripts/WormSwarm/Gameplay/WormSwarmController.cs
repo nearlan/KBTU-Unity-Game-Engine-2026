@@ -22,6 +22,8 @@ namespace RUSH.WormSwarm
 
         private readonly Stopwatch stopwatch = new();
         private WormMeshRenderer meshRenderer;
+        private EnvironmentCollisionSolver environment;
+        private CharacterController targetController;
         private float accumulator;
 
         public WormSimulation Simulation { get; private set; }
@@ -39,6 +41,9 @@ namespace RUSH.WormSwarm
                     target = found.transform;
             }
 
+            if (target != null)
+                targetController = target.GetComponentInParent<CharacterController>();
+
             if (spawnOnStart)
                 Spawn(settings.wormCount, settings.pointsPerWorm);
         }
@@ -54,9 +59,11 @@ namespace RUSH.WormSwarm
             if (!settings.Validate(out string message))
                 Debug.LogWarning("[WormSwarm] " + message, this);
 
+            environment?.Dispose();
+            environment = new EnvironmentCollisionSolver(settings.environmentMask, target != null ? target.root : null);
             Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
             {
-                Environment = new GroundPlaneCollider(transform.position.y)
+                Environment = environment
             };
             Simulation.Spawn(transform.position, settings.spawnRadius, settings.seed);
             accumulator = 0f;
@@ -83,6 +90,7 @@ namespace RUSH.WormSwarm
 
             while (accumulator >= step)
             {
+                UpdateTargetObstacle();
                 UpdateTargets();
                 Simulation.Step(step);
                 accumulator -= step;
@@ -108,6 +116,29 @@ namespace RUSH.WormSwarm
             Simulation.Stats.ActivePoints = Simulation.AliveCount * Simulation.PointsPerWorm;
             Simulation.Stats.MeshVertices = meshRenderer.VertexCount;
             Simulation.Stats.MeshTriangles = meshRenderer.TriangleCount;
+        }
+
+        private void OnDestroy()
+        {
+            environment?.Dispose();
+            environment = null;
+        }
+
+        private void UpdateTargetObstacle()
+        {
+            if (targetController == null || !targetController.enabled)
+            {
+                Simulation.ClearObstacles();
+                return;
+            }
+
+            Transform body = targetController.transform;
+            Vector3 center = body.TransformPoint(targetController.center);
+            float scale = Mathf.Max(Mathf.Abs(body.lossyScale.x), Mathf.Abs(body.lossyScale.z));
+            float radius = targetController.radius * scale;
+            float halfSegment = Mathf.Max(0f, targetController.height * Mathf.Abs(body.lossyScale.y) * 0.5f - radius);
+            Vector3 up = body.up * halfSegment;
+            Simulation.SetObstacle(0, center - up, center + up, radius);
         }
 
         private void UpdateTargets()

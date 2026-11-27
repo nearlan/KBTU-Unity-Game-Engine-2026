@@ -23,10 +23,10 @@ namespace RUSH.WormSwarm
                     continue;
 
                 float floor = height + radii[i];
-                if (positions[i].y >= floor)
+                if (positions[i].y >= floor + EnvironmentCollisionSolver.ContactMargin)
                     continue;
 
-                positions[i].y = floor;
+                positions[i].y = Mathf.Max(positions[i].y, floor);
                 simulation.MarkContact(i, Vector3.up);
             }
         }

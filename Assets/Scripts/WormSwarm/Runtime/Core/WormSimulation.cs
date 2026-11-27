@@ -265,10 +265,11 @@ namespace RUSH.WormSwarm
                     Vector3 steering = Vector3.zero;
                     if (worm.UnstickTimer > 0f || worm.HasTarget)
                     {
+                        Vector3 surface = headGrounded ? ContactNormals[Grounded[first] != 0 ? first : first + 1] : up;
                         Vector3 desired = worm.UnstickTimer > 0f ? worm.UnstickDirection : Planar(worm.Target - head, up);
-                        desired = Normalized(desired, Planar(headTangent, up));
+                        desired = Normalized(Planar(Normalized(desired, Planar(headTangent, up)), surface), Planar(headTangent, up));
                         Vector3 velocity = (head - Previous[first]) * inverseDelta;
-                        Vector3 planarVelocity = Planar(velocity, up);
+                        Vector3 planarVelocity = Planar(velocity, surface);
                         Vector3 desiredVelocity = desired * (worm.Speed * worm.SpeedMultiplier);
                         steering = Vector3.ClampMagnitude((desiredVelocity - planarVelocity) * SteeringResponse, s.acceleration) * control;
                     }
