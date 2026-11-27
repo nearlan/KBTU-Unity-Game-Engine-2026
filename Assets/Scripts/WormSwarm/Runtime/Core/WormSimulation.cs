@@ -77,6 +77,7 @@ namespace RUSH.WormSwarm
         public int PointCount { get; }
         public int AliveCount { get; private set; }
         public float Time => time;
+        public bool IsDisposed => disposed;
 
         public WormData[] Worms { get; }
         public NativeArray<Vector3> Positions;

@@ -6,7 +6,7 @@ using Debug = UnityEngine.Debug;
 namespace RUSH.WormSwarm
 {
     [DisallowMultipleComponent]
-    public class WormSwarmController : MonoBehaviour
+    public class WormSwarmController : MonoBehaviour, IWormSwarm
     {
         [SerializeField] private WormSwarmSettings settings;
         [SerializeField] private Material material;
@@ -47,6 +47,19 @@ namespace RUSH.WormSwarm
         public SwarmHealth Health { get; private set; }
         public SwarmAttack Attack { get; private set; }
         public bool IsSpawned => Simulation != null;
+        public bool IsDead => Health != null && Health.IsDead;
+        public int Hits => hitDetection?.Hits ?? 0;
+        public int Attacks => Attack?.Attacks ?? 0;
+        public float LastAttackDamage => Attack?.LastDamage ?? 0f;
+
+        public bool Shoot(Ray ray, float maxDistance, float damage)
+        {
+            if (hitDetection == null || !ShootableRegistry.Raycast(ray, maxDistance, out ShootableHit hit) || hit.Target != hitDetection)
+                return false;
+
+            hit.Target.ApplyHit(hit, new DamageInfo(damage, hit.Point, ray.direction, null));
+            return true;
+        }
 
         private void Start()
         {
