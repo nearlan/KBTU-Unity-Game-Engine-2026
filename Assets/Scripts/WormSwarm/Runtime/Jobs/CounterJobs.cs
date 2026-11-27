@@ -77,6 +77,8 @@ namespace RUSH.WormSwarm
     [BurstCompile]
     public struct CollectFlaggedJob : IJob
     {
+        public const byte Skipped = 2;
+
         [ReadOnly] public NativeArray<byte> Flags;
         [ReadOnly] public NativeArray<byte> Active;
         public NativeArray<int> Indices;
@@ -89,10 +91,11 @@ namespace RUSH.WormSwarm
             int clean = 0;
             for (int i = 0; i < Count; i++)
             {
-                if (Active[i] == 0)
+                byte flag = Flags[i];
+                if (Active[i] == 0 || flag == Skipped)
                     continue;
 
-                if (Flags[i] != 0)
+                if (flag != 0)
                     Indices[flagged++] = i;
                 else
                     clean++;

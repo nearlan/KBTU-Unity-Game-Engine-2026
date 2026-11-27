@@ -128,6 +128,18 @@ namespace RUSH.WormSwarm
         [Tooltip("Velocity added to the hit worm along the shot direction, in m/s.")]
         [Min(0f)] public float hitImpulse = 3f;
 
+        [Header("Level Of Detail")]
+        [Tooltip("Simulate distant worms less often. Their time step grows by the same factor, so they keep the same speed.")]
+        public bool enableLod = true;
+        [Tooltip("Worms closer than this to the player are simulated every step.")]
+        [Min(0f)] public float lodNearDistance = 20f;
+        [Tooltip("Worms farther than this from the player use the far update interval.")]
+        [Min(0f)] public float lodFarDistance = 45f;
+        [Tooltip("Steps between updates for worms between the near and far distances.")]
+        [Range(1, 8)] public int lodMidInterval = 2;
+        [Tooltip("Steps between updates for worms beyond the far distance.")]
+        [Range(1, 8)] public int lodFarInterval = 4;
+
         [Header("Rendering")]
         [Tooltip("Vertices per body ring. 4-6 gives a low-poly look.")]
         [Range(3, 8)] public int meshSides = 5;
@@ -159,6 +171,12 @@ namespace RUSH.WormSwarm
             if (tailTaper > 1f || headTaper > 1f)
                 errors.AppendLine("Tapers must not exceed 1.");
 
+            if (enableLod && lodFarDistance < lodNearDistance)
+                errors.AppendLine("LOD far distance must not be smaller than the near distance.");
+
+            if (enableLod && lodFarInterval < lodMidInterval)
+                errors.AppendLine("LOD far interval must not be smaller than the mid interval.");
+
             if (palette == null || palette.Length == 0)
                 errors.AppendLine("Palette needs at least one color.");
 
@@ -174,6 +192,8 @@ namespace RUSH.WormSwarm
             pointsPerWorm = Mathf.Clamp(pointsPerWorm, MinPointsPerWorm, MaxPointsPerWorm);
             gridCellSize = Mathf.Max(gridCellSize, MinimumGridCellSize);
             maxAttackDamage = Mathf.Max(maxAttackDamage, attackDamage);
+            lodFarDistance = Mathf.Max(lodFarDistance, lodNearDistance);
+            lodFarInterval = Mathf.Max(lodFarInterval, lodMidInterval);
 
             if (!Validate(out string message))
                 Debug.LogWarning($"[WormSwarmSettings] {name}: {message}", this);

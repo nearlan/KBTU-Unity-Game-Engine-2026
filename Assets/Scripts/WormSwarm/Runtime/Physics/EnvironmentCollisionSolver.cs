@@ -48,12 +48,12 @@ namespace RUSH.WormSwarm
             if (!Enabled)
                 return;
 
-            NativeArray<byte> active = simulation.PointActive;
+            NativeArray<float> scale = simulation.PointScale;
             int queries = 0;
 
             for (int i = 0; i < simulation.PointCount; i++)
             {
-                if (active[i] != 0)
+                if (scale[i] > 0f)
                     queries += ResolvePoint(simulation, i);
             }
 

@@ -26,5 +26,9 @@ namespace RUSH.WormSwarm
         public float StuckTimer;
         public float UnstickTimer;
         public Vector3 UnstickDirection;
+
+        public int LodInterval;
+        public int LodPending;
+        public float LodScale;
     }
 }

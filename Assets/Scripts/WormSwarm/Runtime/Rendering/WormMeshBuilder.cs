@@ -23,6 +23,7 @@ namespace RUSH.WormSwarm
         private NativeArray<float3> boundsMax;
         private NativeArray<Vector3> vertices;
         private NativeArray<Vector3> normals;
+        private bool built;
 
         public WormMeshBuilder(int wormCount, int pointsPerWorm, int sides)
         {
@@ -139,6 +140,8 @@ namespace RUSH.WormSwarm
                     Positions = simulation.Points,
                     Radii = simulation.Radii,
                     Active = simulation.PointActive,
+                    Dirty = simulation.WormDirty,
+                    Force = !built,
                     Cosines = cosines,
                     Sines = sines,
                     Up = simulation.Up,
@@ -151,6 +154,7 @@ namespace RUSH.WormSwarm
                     Vertices = vertices.Reinterpret<float3>(),
                     Normals = normals.Reinterpret<float3>()
                 }.ScheduleParallel(WormCount, 8, default).Complete();
+                built = true;
 
                 float3 min = new(float.MaxValue);
                 float3 max = new(float.MinValue);
@@ -192,6 +196,8 @@ namespace RUSH.WormSwarm
             [ReadOnly] public NativeArray<byte> Active;
             [ReadOnly] public NativeArray<float> Cosines;
             [ReadOnly] public NativeArray<float> Sines;
+            public NativeArray<byte> Dirty;
+            public bool Force;
             public float3 Up;
             public int PointsPerWorm;
             public int Sides;
@@ -205,8 +211,10 @@ namespace RUSH.WormSwarm
             public void Execute(int w)
             {
                 int first = w * PointsPerWorm;
-                if (Active[first] == 0)
+                if (Active[first] == 0 || !Force && Dirty[w] == 0)
                     return;
+
+                Dirty[w] = 0;
 
                 int last = first + PointsPerWorm - 1;
                 int baseVertex = w * VerticesPerWorm;

@@ -61,14 +61,14 @@ namespace RUSH.WormSwarm
         }
 
         public JobHandle ScheduleNeighbors(NativeArray<float3> positions, NativeArray<float> radii, NativeArray<int> pointWorm,
-            NativeArray<byte> active, int count, float cellSize, float margin, JobHandle dependency)
+            NativeArray<float> scale, int count, float cellSize, float margin, JobHandle dependency)
         {
             return new CollectNeighborsJob
             {
                 Positions = positions,
                 Radii = radii,
                 PointWorm = pointWorm,
-                Active = active,
+                Scale = scale,
                 InverseCellSize = 1f / math.max(1e-4f, cellSize),
                 Mask = Mask,
                 Margin = margin,
@@ -169,7 +169,7 @@ namespace RUSH.WormSwarm
             [ReadOnly] public NativeArray<float3> Positions;
             [ReadOnly] public NativeArray<float> Radii;
             [ReadOnly] public NativeArray<int> PointWorm;
-            [ReadOnly] public NativeArray<byte> Active;
+            [ReadOnly] public NativeArray<float> Scale;
             [ReadOnly] public NativeArray<int> BucketStart;
             [ReadOnly] public NativeArray<int> Entries;
             public float InverseCellSize;
@@ -187,7 +187,7 @@ namespace RUSH.WormSwarm
                 int tested = 0;
                 int dropped = 0;
 
-                if (Active[i] != 0)
+                if (Scale[i] > 0f)
                 {
                     float3 position = Positions[i];
                     float radius = Radii[i] + Margin;

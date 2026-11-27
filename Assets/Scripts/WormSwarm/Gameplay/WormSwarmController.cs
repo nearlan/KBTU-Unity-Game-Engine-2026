@@ -146,6 +146,7 @@ namespace RUSH.WormSwarm
                 UpdateTargetObstacle();
                 bool hasTarget = HasLiveTarget();
                 AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, step, simulationTime);
+                UpdateLodReference();
                 Simulation.Step(step);
                 simulationTime += step;
 
@@ -219,6 +220,14 @@ namespace RUSH.WormSwarm
             hitDetection = null;
         }
 
+        private void UpdateLodReference()
+        {
+            Transform reference = target != null ? target : Camera.main != null ? Camera.main.transform : null;
+            Simulation.HasLodReference = reference != null;
+            if (reference != null)
+                Simulation.LodReference = reference.position;
+        }
+
         private void UpdateTargetObstacle()
         {
             hasObstacle = targetController != null && targetController.enabled;
@@ -246,11 +255,12 @@ namespace RUSH.WormSwarm
                 return;
 
             SwarmStats stats = Simulation.Stats;
-            GUI.Label(new Rect(10f, 10f, 460f, 160f),
+            GUI.Label(new Rect(10f, 10f, 520f, 180f),
                 $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
                 $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}  sdf points {stats.SdfPoints} ({sdfVolumes.Count} volumes)\n" +
+                $"LOD near {stats.NearWorms}  mid {stats.MidWorms}  far {stats.FarWorms}  updated {stats.UpdatedWorms}\n" +
                 $"Vertices {stats.MeshVertices}  triangles {stats.MeshTriangles}");
         }
 

@@ -14,6 +14,8 @@ namespace RUSH.WormSwarm
         private const float MaxBendAngle = 70f;
         private const int WormBatch = 8;
         private const int PointBatch = 256;
+        private const int LodGroups = 16;
+        private const int ScaledConstraintPasses = 2;
 
         private static readonly ProfilerMarker StepMarker = new("WormSwarm.Step");
         private static readonly ProfilerMarker JobsMarker = new("WormSwarm.Jobs");
@@ -26,6 +28,9 @@ namespace RUSH.WormSwarm
         private NativeArray<WormJobData> wormJobs;
         private NativeArray<CapsuleData> obstacles;
         private float time;
+        private int stepIndex;
+        private bool anyScaled;
+        private readonly int[] groupIntervals = new int[LodGroups];
         private bool disposed;
 
         public WormSimulation(WormSwarmSettings settings) : this(settings, settings.wormCount, settings.pointsPerWorm)
@@ -51,6 +56,8 @@ namespace RUSH.WormSwarm
             PointWorm = new NativeArray<int>(PointCount, Allocator.Persistent);
             PointActive = new NativeArray<byte>(PointCount, Allocator.Persistent);
             Grounded = new NativeArray<byte>(PointCount, Allocator.Persistent);
+            PointScale = new NativeArray<float>(PointCount, Allocator.Persistent);
+            WormDirty = new NativeArray<byte>(WormCount, Allocator.Persistent);
             Points = Positions.Reinterpret<float3>();
             PreviousPoints = Previous.Reinterpret<float3>();
             Normals = ContactNormals.Reinterpret<float3>();
@@ -80,6 +87,8 @@ namespace RUSH.WormSwarm
         public NativeArray<int> PointWorm;
         public NativeArray<byte> PointActive;
         public NativeArray<byte> Grounded;
+        public NativeArray<float> PointScale;
+        public NativeArray<byte> WormDirty;
         public NativeArray<float3> Points;
         public NativeArray<float3> PreviousPoints;
         public NativeArray<float3> Normals;
@@ -91,6 +100,8 @@ namespace RUSH.WormSwarm
         public IEnvironmentCollider Environment { get; set; }
         public IEnvironmentCollider SecondaryEnvironment { get; set; }
         public int ObstacleCount { get; private set; }
+        public bool HasLodReference { get; set; }
+        public Vector3 LodReference { get; set; }
         public SwarmStats Stats;
 
         public Vector3 Up
@@ -131,8 +142,11 @@ namespace RUSH.WormSwarm
                     Health = s.healthPerWorm,
                     SpeedMultiplier = 1f,
                     FormationOffset = RandomOffset(random, s.formationSpread),
-                    ProgressAnchor = head
+                    ProgressAnchor = head,
+                    LodInterval = 1,
+                    LodScale = 1f
                 };
+                WormDirty[w] = 1;
 
                 for (int k = 0; k < PointsPerWorm; k++)
                 {
@@ -144,6 +158,7 @@ namespace RUSH.WormSwarm
                     InverseMass[i] = 1f;
                     PointWorm[i] = w;
                     PointActive[i] = 1;
+                    PointScale[i] = 1f;
                     Grounded[i] = 0;
                     ContactNormals[i] = Vector3.up;
                 }
@@ -166,6 +181,15 @@ namespace RUSH.WormSwarm
                 CollisionPairOverflow = 0;
 
                 PrepareWormJobs();
+                new LodExpandJob
+                {
+                    Worms = wormJobs,
+                    PointWorm = PointWorm,
+                    Active = PointActive,
+                    Positions = Points,
+                    Previous = PreviousPoints,
+                    Scale = PointScale
+                }.ScheduleParallel(PointCount, PointBatch, default).Complete();
                 new ResetCountersJob { Resolved = resolvedCounts, Totals = totals }.Run();
 
                 for (int s = 0; s < substeps; s++)
@@ -213,7 +237,10 @@ namespace RUSH.WormSwarm
             data.Alive = false;
             data.Health = 0f;
             for (int i = data.FirstPoint; i < data.FirstPoint + data.PointCount; i++)
+            {
                 PointActive[i] = 0;
+                PointScale[i] = 0f;
+            }
 
             AliveCount--;
             return true;
@@ -244,6 +271,8 @@ namespace RUSH.WormSwarm
             PointWorm.Dispose();
             PointActive.Dispose();
             Grounded.Dispose();
+            PointScale.Dispose();
+            WormDirty.Dispose();
             accelerations.Dispose();
             corrections.Dispose();
             resolvedCounts.Dispose();
@@ -255,10 +284,70 @@ namespace RUSH.WormSwarm
 
         private void PrepareWormJobs()
         {
+            WormSwarmSettings s = Settings;
             float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
+            bool lod = s.enableLod && HasLodReference;
+            float nearSquared = s.lodNearDistance * s.lodNearDistance;
+            float farSquared = s.lodFarDistance * s.lodFarDistance;
+            int midInterval = Mathf.Max(1, s.lodMidInterval);
+            int farInterval = Mathf.Max(midInterval, s.lodFarInterval);
+            Vector3 reference = LodReference;
+            int near = 0;
+            int mid = 0;
+            int far = 0;
+            int updated = 0;
+            anyScaled = false;
+            stepIndex++;
+
+            for (int g = 0; g < LodGroups; g++)
+                groupIntervals[g] = farInterval;
+
+            if (lod)
+            {
+                for (int w = 0; w < WormCount; w++)
+                {
+                    ref WormData worm = ref Worms[w];
+                    if (!worm.Alive)
+                        continue;
+
+                    float distanceSquared = (Positions[worm.FirstPoint] - reference).sqrMagnitude;
+                    int interval = distanceSquared > farSquared ? farInterval : distanceSquared > nearSquared ? midInterval : 1;
+                    int group = LodGroup(worm.Group);
+                    groupIntervals[group] = Mathf.Min(groupIntervals[group], interval);
+                }
+            }
+
             for (int w = 0; w < WormCount; w++)
             {
-                WormData worm = Worms[w];
+                ref WormData worm = ref Worms[w];
+                float scale = 0f;
+                float ratio = 1f;
+                if (worm.Alive)
+                {
+                    int group = LodGroup(worm.Group);
+                    int interval = lod ? groupIntervals[group] : 1;
+
+                    if (interval == 1)
+                        near++;
+                    else if (interval == farInterval)
+                        far++;
+                    else
+                        mid++;
+
+                    worm.LodInterval = interval;
+                    worm.LodPending++;
+                    if (worm.LodPending >= interval || (stepIndex + group) % interval == 0)
+                    {
+                        scale = worm.LodPending;
+                        ratio = worm.LodScale > 0f ? scale / worm.LodScale : 1f;
+                        worm.LodScale = scale;
+                        worm.LodPending = 0;
+                        WormDirty[w] = 1;
+                        updated++;
+                        anyScaled |= scale > 1f;
+                    }
+                }
+
                 wormJobs[w] = new WormJobData
                 {
                     FirstPoint = worm.FirstPoint,
@@ -269,13 +358,22 @@ namespace RUSH.WormSwarm
                     WiggleFrequency = worm.WiggleFrequency,
                     Phase = worm.Phase,
                     UnstickTimer = worm.UnstickTimer,
+                    Scale = scale,
+                    VelocityRatio = ratio,
                     Target = worm.Target,
                     UnstickDirection = worm.UnstickDirection,
                     Alive = worm.Alive ? (byte)1 : (byte)0,
                     HasTarget = worm.HasTarget ? (byte)1 : (byte)0
                 };
             }
+
+            Stats.NearWorms = near;
+            Stats.MidWorms = mid;
+            Stats.FarWorms = far;
+            Stats.UpdatedWorms = updated;
         }
+
+        private static int LodGroup(int group) => group < 0 ? 0 : group % LodGroups;
 
         private StepConstants BuildConstants(float deltaTime)
         {
@@ -326,6 +424,7 @@ namespace RUSH.WormSwarm
                     Previous = PreviousPoints,
                     Accelerations = accelerations,
                     Active = PointActive,
+                    Scale = PointScale,
                     Grounded = Grounded,
                     Constants = constants
                 }.ScheduleParallel(PointCount, PointBatch, handle);
@@ -333,7 +432,7 @@ namespace RUSH.WormSwarm
                 if (WormCollisionsEnabled)
                 {
                     handle = Grid.ScheduleBuild(Points, PointActive, PointCount, Settings.gridCellSize, handle);
-                    handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointActive, PointCount, Settings.gridCellSize, Settings.PairMargin, handle);
+                    handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointScale, PointCount, Settings.gridCellSize, Settings.PairMargin, handle);
                     handle = Grid.ScheduleSumCounters(totals, PointCount, handle);
                 }
 
@@ -354,7 +453,7 @@ namespace RUSH.WormSwarm
                             Positions = Points,
                             Radii = Radii,
                             InverseMass = InverseMass,
-                            Active = PointActive,
+                            Scale = PointScale,
                             Neighbors = Grid.Neighbors,
                             NeighborCounts = Grid.NeighborCounts,
                             Corrections = corrections,
@@ -370,13 +469,28 @@ namespace RUSH.WormSwarm
                         Positions = Points,
                         Corrections = corrections,
                         Radii = Radii,
-                        Active = PointActive,
+                        Scale = PointScale,
                         Obstacles = obstacles,
                         Grounded = Grounded,
                         ContactNormals = Normals,
                         ObstacleCount = ObstacleCount,
                         UseCorrections = WormCollisionsEnabled
                     }.ScheduleParallel(PointCount, PointBatch, handle);
+                }
+
+                if (anyScaled)
+                {
+                    for (int pass = 0; pass < ScaledConstraintPasses; pass++)
+                    {
+                        handle = new ConstraintJob
+                        {
+                            Worms = wormJobs,
+                            InverseMass = InverseMass,
+                            Positions = Points,
+                            BendingStiffness = constants.BendingStiffness,
+                            MinScale = 1.5f
+                        }.ScheduleParallel(WormCount, WormBatch, handle);
+                    }
                 }
 
                 if (sdf != null)
@@ -398,7 +512,7 @@ namespace RUSH.WormSwarm
             new FrictionJob
             {
                 Positions = Points,
-                Active = PointActive,
+                Scale = PointScale,
                 Grounded = Grounded,
                 ContactNormals = Normals,
                 PointWorm = PointWorm,

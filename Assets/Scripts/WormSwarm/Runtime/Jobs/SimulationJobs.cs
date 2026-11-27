@@ -15,6 +15,8 @@ namespace RUSH.WormSwarm
         public float WiggleFrequency;
         public float Phase;
         public float UnstickTimer;
+        public float Scale;
+        public float VelocityRatio;
         public float3 Target;
         public float3 UnstickDirection;
         public byte Alive;
@@ -100,7 +102,7 @@ namespace RUSH.WormSwarm
         public void Execute(int w)
         {
             WormJobData worm = Worms[w];
-            if (worm.Alive == 0)
+            if (worm.Alive == 0 || worm.Scale <= 0f)
                 return;
 
             StepConstants c = Constants;
@@ -121,7 +123,7 @@ namespace RUSH.WormSwarm
                 float3 fallback = SimulationMath.Planar(headTangent, up);
                 float3 desired = unsticking ? worm.UnstickDirection : SimulationMath.Planar(worm.Target - head, up);
                 desired = SimulationMath.Normalized(SimulationMath.Planar(SimulationMath.Normalized(desired, fallback), surface), fallback);
-                float3 velocity = (head - Previous[first]) * c.InverseDeltaTime;
+                float3 velocity = (head - Previous[first]) * (c.InverseDeltaTime / worm.Scale);
                 float3 planarVelocity = SimulationMath.Planar(velocity, surface);
                 steering = SimulationMath.ClampLength((desired * worm.Speed - planarVelocity) * StepConstants.SteeringResponse, c.Acceleration) * control;
             }
@@ -160,24 +162,51 @@ namespace RUSH.WormSwarm
     }
 
     [BurstCompile]
+    public struct LodExpandJob : IJobFor
+    {
+        [ReadOnly] public NativeArray<WormJobData> Worms;
+        [ReadOnly] public NativeArray<int> PointWorm;
+        [ReadOnly] public NativeArray<byte> Active;
+        [ReadOnly] public NativeArray<float3> Positions;
+        public NativeArray<float3> Previous;
+        public NativeArray<float> Scale;
+
+        public void Execute(int i)
+        {
+            WormJobData worm = Worms[PointWorm[i]];
+            float scale = Active[i] != 0 ? worm.Scale : 0f;
+            Scale[i] = scale;
+            if (scale > 0f && worm.VelocityRatio != 1f)
+                Previous[i] = Positions[i] - (Positions[i] - Previous[i]) * worm.VelocityRatio;
+        }
+    }
+
+    [BurstCompile]
     public struct IntegrateJob : IJobFor
     {
         public NativeArray<float3> Positions;
         public NativeArray<float3> Previous;
         [ReadOnly] public NativeArray<float3> Accelerations;
         [ReadOnly] public NativeArray<byte> Active;
+        [ReadOnly] public NativeArray<float> Scale;
         public NativeArray<byte> Grounded;
         public StepConstants Constants;
 
         public void Execute(int i)
         {
-            Grounded[i] = 0;
-            if (Active[i] == 0)
+            float scale = Scale[i];
+            if (scale <= 0f)
+            {
+                if (Active[i] == 0)
+                    Grounded[i] = 0;
                 return;
+            }
 
+            Grounded[i] = 0;
             float3 position = Positions[i];
             float3 previous = Previous[i];
-            VerletSolver.IntegratePoint(ref position, ref previous, Accelerations[i], Constants.DeltaTime * Constants.DeltaTime, Constants.Keep, Constants.MaxStep);
+            float dt = Constants.DeltaTime * scale;
+            VerletSolver.IntegratePoint(ref position, ref previous, Accelerations[i], dt * dt, math.pow(Constants.Keep, scale), Constants.MaxStep * scale);
             Positions[i] = position;
             Previous[i] = previous;
         }
@@ -190,11 +219,12 @@ namespace RUSH.WormSwarm
         [ReadOnly] public NativeArray<float> InverseMass;
         [NativeDisableParallelForRestriction] public NativeArray<float3> Positions;
         public float BendingStiffness;
+        public float MinScale;
 
         public void Execute(int w)
         {
             WormJobData worm = Worms[w];
-            if (worm.Alive == 0)
+            if (worm.Alive == 0 || worm.Scale <= 0f || worm.Scale < MinScale)
                 return;
 
             ConstraintSolver.SolveWorm(Positions, InverseMass, worm.FirstPoint, worm.PointCount, worm.SegmentLength, worm.BendRestLength, BendingStiffness);
@@ -207,7 +237,7 @@ namespace RUSH.WormSwarm
         [ReadOnly] public NativeArray<float3> Positions;
         [ReadOnly] public NativeArray<float> Radii;
         [ReadOnly] public NativeArray<float> InverseMass;
-        [ReadOnly] public NativeArray<byte> Active;
+        [ReadOnly] public NativeArray<float> Scale;
         [ReadOnly] public NativeArray<int> Neighbors;
         [ReadOnly] public NativeArray<int> NeighborCounts;
         public NativeArray<float3> Corrections;
@@ -219,7 +249,7 @@ namespace RUSH.WormSwarm
         public void Execute(int i)
         {
             float3 correction = float3.zero;
-            if (Active[i] != 0)
+            if (Scale[i] > 0f)
             {
                 float3 position = Positions[i];
                 float radius = Radii[i];
@@ -263,7 +293,7 @@ namespace RUSH.WormSwarm
         public NativeArray<float3> Positions;
         [ReadOnly] public NativeArray<float3> Corrections;
         [ReadOnly] public NativeArray<float> Radii;
-        [ReadOnly] public NativeArray<byte> Active;
+        [ReadOnly] public NativeArray<float> Scale;
         [ReadOnly] public NativeArray<CapsuleData> Obstacles;
         public NativeArray<byte> Grounded;
         public NativeArray<float3> ContactNormals;
@@ -272,7 +302,7 @@ namespace RUSH.WormSwarm
 
         public void Execute(int i)
         {
-            if (Active[i] == 0)
+            if (Scale[i] <= 0f)
                 return;
 
             float3 position = Positions[i];
@@ -303,7 +333,7 @@ namespace RUSH.WormSwarm
     public struct FrictionJob : IJobFor
     {
         [ReadOnly] public NativeArray<float3> Positions;
-        [ReadOnly] public NativeArray<byte> Active;
+        [ReadOnly] public NativeArray<float> Scale;
         [ReadOnly] public NativeArray<byte> Grounded;
         [ReadOnly] public NativeArray<float3> ContactNormals;
         [ReadOnly] public NativeArray<int> PointWorm;
@@ -314,7 +344,8 @@ namespace RUSH.WormSwarm
 
         public void Execute(int i)
         {
-            if (Active[i] == 0 || Grounded[i] == 0)
+            float scale = Scale[i];
+            if (scale <= 0f || Grounded[i] == 0)
                 return;
 
             WormJobData worm = Worms[PointWorm[i]];
@@ -329,7 +360,9 @@ namespace RUSH.WormSwarm
             float3 tangential = velocity - normal * normalSpeed;
             float3 along = body * math.dot(tangential, body);
             float3 lateral = tangential - along;
-            Previous[i] = position - (along * KeepAlong + lateral * KeepLateral + normal * math.max(0f, normalSpeed));
+            float keepAlong = scale == 1f ? KeepAlong : math.pow(KeepAlong, scale);
+            float keepLateral = scale == 1f ? KeepLateral : math.pow(KeepLateral, scale);
+            Previous[i] = position - (along * keepAlong + lateral * keepLateral + normal * math.max(0f, normalSpeed));
         }
     }
 }

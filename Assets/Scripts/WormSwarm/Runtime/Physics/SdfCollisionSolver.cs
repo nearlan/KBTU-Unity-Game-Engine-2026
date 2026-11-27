@@ -34,7 +34,7 @@ namespace RUSH.WormSwarm
                 Positions = simulation.Points,
                 Previous = simulation.PreviousPoints,
                 Radii = simulation.Radii,
-                Active = simulation.PointActive,
+                Scale = simulation.PointScale,
                 Grounded = simulation.Grounded,
                 ContactNormals = simulation.Normals,
                 Fallback = fallbackFlags,
@@ -117,7 +117,7 @@ namespace RUSH.WormSwarm
             [ReadOnly] public SdfField Field;
             [ReadOnly] public NativeArray<float3> Previous;
             [ReadOnly] public NativeArray<float> Radii;
-            [ReadOnly] public NativeArray<byte> Active;
+            [ReadOnly] public NativeArray<float> Scale;
             public NativeArray<float3> Positions;
             public NativeArray<byte> Grounded;
             public NativeArray<float3> ContactNormals;
@@ -126,9 +126,13 @@ namespace RUSH.WormSwarm
 
             public void Execute(int i)
             {
-                Fallback[i] = 0;
-                if (Active[i] == 0)
+                if (Scale[i] <= 0f)
+                {
+                    Fallback[i] = CollectFlaggedJob.Skipped;
                     return;
+                }
+
+                Fallback[i] = 0;
 
                 float3 position = Positions[i];
                 int volume = Field.Find(position);

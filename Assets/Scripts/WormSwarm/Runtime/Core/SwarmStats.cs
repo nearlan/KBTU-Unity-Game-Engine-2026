@@ -8,6 +8,10 @@ namespace RUSH.WormSwarm
         public int ResolvedCollisions;
         public int EnvironmentQueries;
         public int SdfPoints;
+        public int UpdatedWorms;
+        public int NearWorms;
+        public int MidWorms;
+        public int FarWorms;
         public int StepsLastFrame;
         public float SimulationMilliseconds;
         public float RenderingMilliseconds;
