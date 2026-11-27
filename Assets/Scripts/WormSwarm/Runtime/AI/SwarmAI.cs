@@ -15,7 +15,13 @@ namespace RUSH.WormSwarm
 
     public sealed class SwarmAI
     {
-        private const float IdleSpeed = 0.3f;
+        private const float IdleRear = 1f;
+        private const float AttackRear = 0.6f;
+        private const float SearchRear = 0.4f;
+        private const float ChaseRear = 0.15f;
+        private const float WrapSpeed = 0.7f;
+        private const float WrapClearance = 0.08f;
+        private const float WrapMinHeight = 0.15f;
         private const float RegroupHoldSpeed = 0.35f;
         private const float SearchSpeed = 0.8f;
         private const float AttackExitScale = 1.6f;
@@ -23,7 +29,7 @@ namespace RUSH.WormSwarm
         private const float RegroupTimeout = 5f;
         private const float StuckDistance = 0.3f;
         private const float UnstickDuration = 0.8f;
-        private const float IdleWanderRadius = 2.5f;
+        private const float IdleWanderRadius = 1f;
         private const float AttackSpread = 0.25f;
         private const float CornerSpread = 0.2f;
         private const float DirectAttackScale = 2.5f;
@@ -50,6 +56,23 @@ namespace RUSH.WormSwarm
         public Vector3 Home { get; set; }
         public Vector3 LastKnownTarget { get; private set; }
         public float ClosestDistance { get; private set; } = float.MaxValue;
+        public bool HasEngulfTarget { get; private set; }
+        public Vector3 EngulfStart { get; private set; }
+        public Vector3 EngulfEnd { get; private set; }
+        public float EngulfRadius { get; private set; }
+
+        public void SetEngulfTarget(Vector3 start, Vector3 end, float radius)
+        {
+            HasEngulfTarget = true;
+            EngulfStart = start;
+            EngulfEnd = end;
+            EngulfRadius = radius;
+        }
+
+        public void ClearEngulfTarget()
+        {
+            HasEngulfTarget = false;
+        }
 
         public void Step(WormSimulation simulation, bool hasTarget, Vector3 targetPosition, float deltaTime, float time)
         {
@@ -192,22 +215,27 @@ namespace RUSH.WormSwarm
                     case SwarmState.Idle:
                         float angle = time * 0.15f + worm.Phase;
                         worm.Target = Home + worm.FormationOffset * IdleWanderRadius + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                        worm.SpeedMultiplier = IdleSpeed;
+                        worm.SpeedMultiplier = settings.idleSpeedMultiplier;
+                        worm.RearWeight = IdleRear;
                         break;
 
                     case SwarmState.Attacking when (head - targetPosition).sqrMagnitude <= DirectAttackRangeSquared:
-                        worm.Target = targetPosition + worm.FormationOffset * AttackSpread;
+                        worm.Target = settings.climbing && HasEngulfTarget
+                            ? WrapPoint(worm, time)
+                            : targetPosition + worm.FormationOffset * AttackSpread;
                         worm.SpeedMultiplier = settings.attackSpeedMultiplier;
+                        worm.RearWeight = AttackRear;
                         break;
 
                     case SwarmState.Regrouping when group == navigation.MainGroup:
                         worm.Target = main + worm.FormationOffset;
                         worm.SpeedMultiplier = RegroupHoldSpeed;
+                        worm.RearWeight = IdleRear;
                         break;
 
                     default:
-                        Vector3 waypoint = navigation.GroupCount > 0 ? navigation.Waypoint(group, head, settings.waypointReachDistance) : targetPosition;
                         Vector3 destination = navigation.GroupCount > 0 ? navigation.Destination(group) : targetPosition;
+                        Vector3 waypoint = settings.climbing || navigation.GroupCount == 0 ? destination : navigation.Waypoint(group, head, settings.waypointReachDistance);
                         bool finalLeg = (waypoint - destination).sqrMagnitude < 0.01f;
                         float spread = finalLeg ? Mathf.Clamp01(Vector3.Distance(head, destination) / (settings.formationSpread * 8f)) : CornerSpread;
                         worm.Target = waypoint + worm.FormationOffset * spread;
@@ -217,9 +245,26 @@ namespace RUSH.WormSwarm
                             SwarmState.Attacking => settings.attackSpeedMultiplier,
                             _ => 1f
                         };
+                        worm.RearWeight = State == SwarmState.Searching ? SearchRear : ChaseRear;
                         break;
                 }
             }
+        }
+
+        private Vector3 WrapPoint(in WormData worm, float time)
+        {
+            Vector3 axis = EngulfEnd - EngulfStart;
+            Vector3 up = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.up;
+            Vector3 bottom = EngulfStart - up * EngulfRadius;
+            Vector3 top = EngulfEnd + up * EngulfRadius;
+            float key = worm.Phase / (2f * Mathf.PI);
+            float height = Mathf.Lerp(WrapMinHeight, 1f, Mathf.Repeat(key * 7.13f, 1f));
+            float direction = Mathf.Repeat(key * 3.7f, 1f) < 0.5f ? -1f : 1f;
+            float angle = worm.Phase + time * WrapSpeed * direction;
+            Vector3 side = Vector3.Cross(up, Mathf.Abs(up.y) < 0.99f ? Vector3.up : Vector3.forward).normalized;
+            Vector3 forward = Vector3.Cross(side, up);
+            Vector3 radial = side * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
+            return Vector3.Lerp(bottom, top, height) + radial * (EngulfRadius + WrapClearance);
         }
 
         private float DirectAttackRangeSquared

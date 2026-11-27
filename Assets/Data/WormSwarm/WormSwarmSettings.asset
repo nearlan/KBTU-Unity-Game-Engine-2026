@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8972cdb6827214847807d66cbdc8f4a6, type: 3}
   m_Name: WormSwarmSettings
   m_EditorClassIdentifier: RUSH.WormSwarm::RUSH.WormSwarm.WormSwarmSettings
-  wormCount: 50
+  wormCount: 577
   pointsPerWorm: 10
   seed: 12345
   spawnRadius: 3
@@ -31,6 +31,15 @@ MonoBehaviour:
   wiggleFrequency: 2.2
   wiggleFrequencyVariation: 0.35
   wavePhasePerPoint: 0.7
+  idleSpeedMultiplier: 0.5
+  climbing: 1
+  adhesion: 30
+  surfaceGravity: 0
+  pileGravity: 0.35
+  rearInterval: 7
+  rearDuration: 1.4
+  rearLift: 12
+  rearLength: 0.4
   gravity: {x: 0, y: -14, z: 0}
   damping: 0.4
   maxPointSpeed: 8
@@ -45,6 +54,10 @@ MonoBehaviour:
   environmentMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  useSdf: 1
+  dynamicObstacleMask:
+    serializedVersion: 2
+    m_Bits: 0
   gridCellSize: 0.25
   gridBuckets: 16384
   navigationUpdateInterval: 0.5
@@ -64,6 +77,11 @@ MonoBehaviour:
   contactDistance: 0.15
   hitRadiusScale: 1.6
   hitImpulse: 3
+  enableLod: 1
+  lodNearDistance: 20
+  lodFarDistance: 45
+  lodMidInterval: 2
+  lodFarInterval: 4
   meshSides: 5
   palette:
   - {r: 0.2, g: 0.025, b: 0.04, a: 1}

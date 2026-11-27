@@ -93,8 +93,8 @@ namespace RUSH.WormSwarm
 
             ReleaseSimulation();
             Transform ignored = target != null ? target.root : null;
-            environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored);
-            dynamicEnvironment = settings.dynamicObstacleMask != 0 ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored) : null;
+            environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored, transform);
+            dynamicEnvironment = settings.dynamicObstacleMask != 0 ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored, transform) : null;
             Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
             {
                 Environment = CreateStaticEnvironment(),
@@ -157,6 +157,10 @@ namespace RUSH.WormSwarm
             while (accumulator >= step)
             {
                 UpdateTargetObstacle();
+                if (hasObstacle)
+                    AI.SetEngulfTarget(obstacleStart, obstacleEnd, obstacleRadius);
+                else
+                    AI.ClearEngulfTarget();
                 bool hasTarget = HasLiveTarget();
                 AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, step, simulationTime);
                 UpdateLodReference();

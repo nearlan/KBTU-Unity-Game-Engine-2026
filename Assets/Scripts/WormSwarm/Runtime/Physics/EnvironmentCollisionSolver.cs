@@ -24,16 +24,18 @@ namespace RUSH.WormSwarm
         private readonly SphereCollider probe;
         private readonly LayerMask mask;
 
-        public EnvironmentCollisionSolver(LayerMask mask, Transform ignoredRoot)
+        public EnvironmentCollisionSolver(LayerMask mask, Transform ignoredRoot, Transform owner = null)
         {
             this.mask = mask & ~(1 << IgnoreRaycastLayer);
             IgnoredRoot = ignoredRoot;
 
             probeObject = new GameObject("WormSwarmCollisionProbe")
             {
-                hideFlags = HideFlags.HideAndDontSave,
+                hideFlags = owner != null ? HideFlags.HideInHierarchy | HideFlags.DontSave : HideFlags.HideAndDontSave,
                 layer = IgnoreRaycastLayer
             };
+            if (owner != null)
+                probeObject.transform.SetParent(owner, false);
             probeObject.transform.position = ProbeParking;
             probe = probeObject.AddComponent<SphereCollider>();
             probe.isTrigger = true;

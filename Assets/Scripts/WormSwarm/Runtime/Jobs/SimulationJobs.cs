@@ -17,6 +17,7 @@ namespace RUSH.WormSwarm
         public float UnstickTimer;
         public float Scale;
         public float VelocityRatio;
+        public float Rear;
         public float3 Target;
         public float3 UnstickDirection;
         public byte Alive;
@@ -37,6 +38,12 @@ namespace RUSH.WormSwarm
         }
     }
 
+    public static class ContactKind
+    {
+        public const byte Surface = 1;
+        public const byte Worm = 2;
+    }
+
     public struct StepConstants
     {
         public const float SteeringResponse = 6f;
@@ -44,6 +51,10 @@ namespace RUSH.WormSwarm
         public const float IdleActivity = 0.3f;
         public const float UnstickLift = 8f;
         public const float SupportNormalY = 0.5f;
+        public const float PileSupportNormalY = -0.25f;
+        public const float ClimbThreshold = 0.15f;
+        public const float SteepNormalY = 0.7f;
+        public const float PileAdhesionScale = 0.5f;
 
         public float3 Gravity;
         public float3 Up;
@@ -61,6 +72,14 @@ namespace RUSH.WormSwarm
         public float KeepLateral;
         public float BendingStiffness;
         public float CollisionStiffness;
+        public bool Climbing;
+        public float Adhesion;
+        public float SurfaceGravity;
+        public float PileGravity;
+        public float RearInterval;
+        public float RearDuration;
+        public float RearLift;
+        public float RearLength;
     }
 
     public static class SimulationMath
@@ -79,12 +98,27 @@ namespace RUSH.WormSwarm
             return length > max && length > 1e-6f ? value * (max / length) : value;
         }
 
-        public static void MarkContact(NativeArray<byte> grounded, NativeArray<float3> normals, int point, float3 normal)
+        public static void MarkContact(NativeArray<byte> grounded, NativeArray<float3> normals, NativeArray<float3> walls, int point, float3 normal, byte kind)
         {
-            if (grounded[point] == 0 || normal.y > normals[point].y)
+            byte current = grounded[point];
+            if (current == 0 || normal.y > normals[point].y)
                 normals[point] = normal;
 
-            grounded[point] = 1;
+            if (current == 0 || normal.y < walls[point].y)
+                walls[point] = normal;
+
+            grounded[point] = (byte)(current | kind);
+        }
+
+        public static float RearAmount(float time, float phase, float weight, float interval, float duration)
+        {
+            if (weight <= 0f || interval <= 0f || duration <= 0f)
+                return 0f;
+
+            float offset = phase / (2f * math.PI);
+            float rate = 0.75f + 0.5f * math.frac(offset * 7.31f);
+            float into = math.frac(time * rate / interval + offset) * interval;
+            return into < duration ? math.sin(math.PI * into / duration) * weight : 0f;
         }
     }
 
@@ -95,6 +129,7 @@ namespace RUSH.WormSwarm
         [ReadOnly] public NativeArray<float3> Positions;
         [ReadOnly] public NativeArray<float3> Previous;
         [ReadOnly] public NativeArray<float3> ContactNormals;
+        [ReadOnly] public NativeArray<float3> WallNormals;
         [ReadOnly] public NativeArray<byte> Grounded;
         [NativeDisableParallelForRestriction] public NativeArray<float3> Accelerations;
         public StepConstants Constants;
@@ -117,27 +152,78 @@ namespace RUSH.WormSwarm
             float activity = worm.HasTarget != 0 || unsticking ? 1f : StepConstants.IdleActivity;
 
             float3 steering = float3.zero;
+            float3 headMotion = headTangent;
             if (unsticking || worm.HasTarget != 0)
             {
-                float3 surface = headGrounded ? ContactNormals[Grounded[first] != 0 ? first : first + 1] : up;
-                float3 fallback = SimulationMath.Planar(headTangent, up);
-                float3 desired = unsticking ? worm.UnstickDirection : SimulationMath.Planar(worm.Target - head, up);
-                desired = SimulationMath.Normalized(SimulationMath.Planar(SimulationMath.Normalized(desired, fallback), surface), fallback);
+                int contact = Grounded[first] != 0 ? first : first + 1;
+                float3 surface = headGrounded ? ContactNormals[contact] : up;
+                float3 fallback = SimulationMath.Planar(headTangent, surface);
+                float3 desired;
+                if (c.Climbing)
+                {
+                    float3 direction = SimulationMath.Normalized(unsticking ? worm.UnstickDirection : worm.Target - head, headTangent);
+                    float3 wall = headGrounded ? WallNormals[contact] : up;
+                    float into = math.dot(direction, wall);
+                    if (headGrounded && into < -StepConstants.ClimbThreshold && wall.y < StepConstants.SteepNormalY)
+                    {
+                        surface = wall;
+                        desired = SimulationMath.Planar(direction, wall) + SimulationMath.Planar(up, wall) * -into;
+                    }
+                    else
+                    {
+                        desired = SimulationMath.Planar(direction, surface);
+                    }
+                }
+                else
+                {
+                    float3 flat = unsticking ? worm.UnstickDirection : SimulationMath.Planar(worm.Target - head, up);
+                    desired = SimulationMath.Planar(SimulationMath.Normalized(flat, fallback), surface);
+                }
+
+                desired = SimulationMath.Normalized(desired, SimulationMath.Normalized(fallback, headTangent));
                 float3 velocity = (head - Previous[first]) * (c.InverseDeltaTime / worm.Scale);
                 float3 planarVelocity = SimulationMath.Planar(velocity, surface);
                 steering = SimulationMath.ClampLength((desired * worm.Speed - planarVelocity) * StepConstants.SteeringResponse, c.Acceleration) * control;
+                headMotion = desired;
             }
 
             float omega = 2f * math.PI * worm.WiggleFrequency;
             float push = c.FrictionAlong * worm.Speed * c.BodyPush * activity;
+            float rear = SimulationMath.RearAmount(c.Time, worm.Phase, worm.Rear, c.RearInterval, c.RearDuration);
+            float rearPoints = math.max(1f, count * c.RearLength);
+            float swayAngle = omega * 0.5f * c.Time + worm.Phase;
+            float3 sway = new(math.cos(swayAngle), 0f, math.sin(swayAngle));
 
             for (int k = 0; k < count; k++)
             {
                 int i = first + k;
+                byte contact = Grounded[i];
+                float3 normal = contact != 0 ? ContactNormals[i] : up;
                 float3 tangent = k == 0 ? headTangent : SimulationMath.Normalized(Positions[i - 1] - Positions[i], headTangent);
-                float3 lateral = math.cross(up, tangent);
+                float3 lateral = math.cross(normal, tangent);
                 float lateralLength = math.length(lateral);
+                if (lateralLength < 0.2f)
+                {
+                    lateral = math.cross(tangent, sway);
+                    lateralLength = math.length(lateral);
+                }
+
                 float3 acceleration = c.Gravity;
+                bool rearing = rear > 0f && k < rearPoints;
+                if (rearing)
+                {
+                    float along = k / rearPoints;
+                    acceleration = c.Gravity * (1f - rear * (1f - along * along)) + up * (c.RearLift * rear * (1f - along));
+                }
+                else if (contact != 0)
+                {
+                    bool surfaceContact = (contact & ContactKind.Surface) != 0;
+                    float3 wall = WallNormals[i];
+                    float3 motion = k == 0 ? headMotion : tangent;
+                    float3 grip = math.abs(math.dot(motion, normal)) <= math.abs(math.dot(motion, wall)) ? normal : wall;
+                    acceleration = c.Gravity * (surfaceContact ? c.SurfaceGravity : c.PileGravity)
+                                   - grip * (c.Adhesion * (surfaceContact ? 1f : StepConstants.PileAdhesionScale));
+                }
 
                 if (lateralLength > 1e-4f)
                 {
@@ -146,7 +232,7 @@ namespace RUSH.WormSwarm
                     acceleration += lateral * (c.WiggleAmplitude * activity * envelope * math.sin(phase) / lateralLength);
                 }
 
-                if (Grounded[i] != 0)
+                if (contact != 0 && !rearing)
                     acceleration += tangent * push;
 
                 if (k == 0)
@@ -243,8 +329,10 @@ namespace RUSH.WormSwarm
         public NativeArray<float3> Corrections;
         public NativeArray<byte> Grounded;
         public NativeArray<float3> ContactNormals;
+        public NativeArray<float3> WallNormals;
         public NativeArray<int> Resolved;
         public float Stiffness;
+        public float SupportY;
 
         public void Execute(int i)
         {
@@ -276,8 +364,8 @@ namespace RUSH.WormSwarm
                     correction -= normal * ((minimum - distance) * Stiffness * weight / total);
                     resolved++;
 
-                    if (-normal.y > StepConstants.SupportNormalY)
-                        SimulationMath.MarkContact(Grounded, ContactNormals, i, -normal);
+                    if (-normal.y > SupportY)
+                        SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, -normal, ContactKind.Worm);
                 }
 
                 Resolved[i] += resolved;
@@ -297,6 +385,7 @@ namespace RUSH.WormSwarm
         [ReadOnly] public NativeArray<CapsuleData> Obstacles;
         public NativeArray<byte> Grounded;
         public NativeArray<float3> ContactNormals;
+        public NativeArray<float3> WallNormals;
         public int ObstacleCount;
         public bool UseCorrections;
 
@@ -322,7 +411,7 @@ namespace RUSH.WormSwarm
                 float distance = math.sqrt(distanceSquared);
                 float3 normal = distance > 1e-5f ? offset / distance : new float3(0f, 1f, 0f);
                 position = closest + normal * minimum;
-                SimulationMath.MarkContact(Grounded, ContactNormals, i, normal);
+                SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, normal, ContactKind.Surface);
             }
 
             Positions[i] = position;

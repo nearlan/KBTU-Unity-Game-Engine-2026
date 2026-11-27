@@ -56,6 +56,7 @@ namespace RUSH.WormSwarm
             PointWorm = new NativeArray<int>(PointCount, Allocator.Persistent);
             PointActive = new NativeArray<byte>(PointCount, Allocator.Persistent);
             Grounded = new NativeArray<byte>(PointCount, Allocator.Persistent);
+            WallNormals = new NativeArray<float3>(PointCount, Allocator.Persistent);
             PointScale = new NativeArray<float>(PointCount, Allocator.Persistent);
             WormDirty = new NativeArray<byte>(WormCount, Allocator.Persistent);
             Points = Positions.Reinterpret<float3>();
@@ -88,6 +89,7 @@ namespace RUSH.WormSwarm
         public NativeArray<int> PointWorm;
         public NativeArray<byte> PointActive;
         public NativeArray<byte> Grounded;
+        public NativeArray<float3> WallNormals;
         public NativeArray<float> PointScale;
         public NativeArray<byte> WormDirty;
         public NativeArray<float3> Points;
@@ -162,6 +164,7 @@ namespace RUSH.WormSwarm
                     PointScale[i] = 1f;
                     Grounded[i] = 0;
                     ContactNormals[i] = Vector3.up;
+                    WallNormals[i] = new float3(0f, 1f, 0f);
                 }
             }
 
@@ -226,7 +229,7 @@ namespace RUSH.WormSwarm
 
         public void MarkContact(int point, Vector3 normal)
         {
-            SimulationMath.MarkContact(Grounded, Normals, point, normal);
+            SimulationMath.MarkContact(Grounded, Normals, WallNormals, point, normal, ContactKind.Surface);
         }
 
         public bool Kill(int worm)
@@ -267,6 +270,7 @@ namespace RUSH.WormSwarm
             Positions.Dispose();
             Previous.Dispose();
             ContactNormals.Dispose();
+            WallNormals.Dispose();
             Radii.Dispose();
             InverseMass.Dispose();
             PointWorm.Dispose();
@@ -364,7 +368,8 @@ namespace RUSH.WormSwarm
                     Target = worm.Target,
                     UnstickDirection = worm.UnstickDirection,
                     Alive = worm.Alive ? (byte)1 : (byte)0,
-                    HasTarget = worm.HasTarget ? (byte)1 : (byte)0
+                    HasTarget = worm.HasTarget ? (byte)1 : (byte)0,
+                    Rear = worm.RearWeight
                 };
             }
 
@@ -396,7 +401,15 @@ namespace RUSH.WormSwarm
                 KeepAlong = Mathf.Exp(-s.frictionAlong * deltaTime),
                 KeepLateral = Mathf.Exp(-s.frictionLateral * deltaTime),
                 BendingStiffness = s.bendingStiffness,
-                CollisionStiffness = s.collisionStiffness
+                CollisionStiffness = s.collisionStiffness,
+                Climbing = s.climbing,
+                Adhesion = s.climbing ? s.adhesion : 0f,
+                SurfaceGravity = s.climbing ? s.surfaceGravity : 1f,
+                PileGravity = s.climbing ? s.pileGravity : 1f,
+                RearInterval = s.rearInterval,
+                RearDuration = s.rearDuration,
+                RearLift = s.rearLift,
+                RearLength = s.rearLength
             };
         }
 
@@ -414,6 +427,7 @@ namespace RUSH.WormSwarm
                     Positions = Points,
                     Previous = PreviousPoints,
                     ContactNormals = Normals,
+                    WallNormals = WallNormals,
                     Grounded = Grounded,
                     Accelerations = accelerations,
                     Constants = constants
@@ -460,8 +474,10 @@ namespace RUSH.WormSwarm
                             Corrections = corrections,
                             Grounded = Grounded,
                             ContactNormals = Normals,
+                            WallNormals = WallNormals,
                             Resolved = resolvedCounts,
-                            Stiffness = constants.CollisionStiffness
+                            Stiffness = constants.CollisionStiffness,
+                            SupportY = constants.Climbing ? StepConstants.PileSupportNormalY : StepConstants.SupportNormalY
                         }.ScheduleParallel(PointCount, PointBatch, handle);
                     }
 
@@ -474,6 +490,7 @@ namespace RUSH.WormSwarm
                         Obstacles = obstacles,
                         Grounded = Grounded,
                         ContactNormals = Normals,
+                        WallNormals = WallNormals,
                         ObstacleCount = ObstacleCount,
                         UseCorrections = WormCollisionsEnabled
                     }.ScheduleParallel(PointCount, PointBatch, handle);

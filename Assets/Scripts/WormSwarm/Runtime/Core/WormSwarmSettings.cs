@@ -51,6 +51,26 @@ namespace RUSH.WormSwarm
         [Range(0f, 0.8f)] public float wiggleFrequencyVariation = 0.35f;
         [Tooltip("Phase shift of the body wave between neighbouring points, in radians.")]
         [Range(0f, 3.14f)] public float wavePhasePerPoint = 0.7f;
+        [Tooltip("Speed multiplier while the colony idles.")]
+        [Min(0f)] public float idleSpeedMultiplier = 0.5f;
+
+        [Header("Climbing")]
+        [Tooltip("Worms crawl up walls, over obstacles, over each other and onto the target. The colony heads straight for its goal instead of following the navigation path.")]
+        public bool climbing = true;
+        [Tooltip("Acceleration pressing points that touch a surface onto it, in m/s^2.")]
+        [Min(0f)] public float adhesion = 30f;
+        [Tooltip("Fraction of gravity acting on points that touch level geometry or the target. 0 lets worms hang on walls and ceilings.")]
+        [Range(0f, 1f)] public float surfaceGravity = 0f;
+        [Tooltip("Fraction of gravity acting on points resting only on other worms. Lower values build taller piles.")]
+        [Range(0f, 1f)] public float pileGravity = 0.35f;
+        [Tooltip("Average seconds between two rearing motions of a worm, when the head lifts and sways in the air. 0 disables rearing.")]
+        [Min(0f)] public float rearInterval = 7f;
+        [Tooltip("Duration of one rearing motion, in seconds.")]
+        [Min(0f)] public float rearDuration = 1.4f;
+        [Tooltip("Extra upward acceleration of the head while rearing, in m/s^2.")]
+        [Min(0f)] public float rearLift = 12f;
+        [Tooltip("Fraction of the body that lifts while rearing.")]
+        [Range(0.1f, 0.8f)] public float rearLength = 0.4f;
 
         [Header("Physics")]
         [Tooltip("Gravity acceleration, in m/s^2.")]

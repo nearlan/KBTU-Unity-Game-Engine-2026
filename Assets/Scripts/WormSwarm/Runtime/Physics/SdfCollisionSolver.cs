@@ -37,6 +37,7 @@ namespace RUSH.WormSwarm
                 Scale = simulation.PointScale,
                 Grounded = simulation.Grounded,
                 ContactNormals = simulation.Normals,
+                WallNormals = simulation.WallNormals,
                 Fallback = fallbackFlags,
                 Margin = EnvironmentCollisionSolver.ContactMargin
             }.ScheduleParallel(simulation.PointCount, 128, dependency);
@@ -121,6 +122,7 @@ namespace RUSH.WormSwarm
             public NativeArray<float3> Positions;
             public NativeArray<byte> Grounded;
             public NativeArray<float3> ContactNormals;
+            public NativeArray<float3> WallNormals;
             public NativeArray<byte> Fallback;
             public float Margin;
 
@@ -165,7 +167,7 @@ namespace RUSH.WormSwarm
                     float3 normal = gradient / length;
                     if (surface < radius)
                         position += normal * (radius - surface + Skin);
-                    SimulationMath.MarkContact(Grounded, ContactNormals, i, normal);
+                    SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, normal, ContactKind.Surface);
                 }
 
                 Positions[i] = position;
@@ -196,7 +198,7 @@ namespace RUSH.WormSwarm
                     if (into < 0f)
                         remaining -= normal * into;
 
-                    SimulationMath.MarkContact(Grounded, ContactNormals, point, normal);
+                    SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, point, normal, ContactKind.Surface);
                     return probe + remaining + normal * Skin;
                 }
 

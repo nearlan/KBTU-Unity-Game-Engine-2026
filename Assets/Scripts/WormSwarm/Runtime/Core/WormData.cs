@@ -19,6 +19,7 @@ namespace RUSH.WormSwarm
         public bool HasTarget;
         public Vector3 Target;
         public float SpeedMultiplier;
+        public float RearWeight;
         public int Group;
         public Vector3 FormationOffset;
 
