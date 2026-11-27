@@ -55,8 +55,8 @@ namespace RUSH.WormSwarm
         [Header("Physics")]
         [Tooltip("Gravity acceleration, in m/s^2.")]
         public Vector3 gravity = new(0f, -14f, 0f);
-        [Tooltip("Velocity damping per step (0 = none, 1 = full stop).")]
-        [Range(0f, 0.5f)] public float damping = 0.02f;
+        [Tooltip("Air drag rate, in 1/s. Velocity is multiplied by exp(-damping * dt) every substep.")]
+        [Range(0f, 10f)] public float damping = 0.4f;
         [Tooltip("Maximum speed of any point, in m/s.")]
         [Min(0.1f)] public float maxPointSpeed = 8f;
         [Tooltip("Fixed simulation step, in seconds.")]
@@ -71,10 +71,10 @@ namespace RUSH.WormSwarm
         [Range(0f, 1f)] public float bendingStiffness = 0.15f;
         [Tooltip("Fraction of the worm-to-worm overlap resolved per iteration.")]
         [Range(0f, 1f)] public float collisionStiffness = 0.7f;
-        [Tooltip("Friction along the body on surfaces.")]
-        [Range(0f, 1f)] public float frictionAlong = 0.06f;
-        [Tooltip("Friction across the body on surfaces. Higher than along-body friction lets the body wave propel the worm.")]
-        [Range(0f, 1f)] public float frictionLateral = 0.45f;
+        [Tooltip("Surface friction rate along the body, in 1/s.")]
+        [Range(0f, 60f)] public float frictionAlong = 2.5f;
+        [Tooltip("Surface friction rate across the body, in 1/s. Higher than along-body friction lets the body wave propel the worm.")]
+        [Range(0f, 60f)] public float frictionLateral = 25f;
         [Tooltip("Layers the worms collide with.")]
         public LayerMask environmentMask = ~0;
 

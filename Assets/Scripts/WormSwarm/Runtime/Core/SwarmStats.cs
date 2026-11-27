@@ -1,0 +1,16 @@
+namespace RUSH.WormSwarm
+{
+    public struct SwarmStats
+    {
+        public int ActiveWorms;
+        public int ActivePoints;
+        public int CollisionChecks;
+        public int ResolvedCollisions;
+        public int EnvironmentQueries;
+        public int StepsLastFrame;
+        public float SimulationMilliseconds;
+        public float RenderingMilliseconds;
+        public int MeshVertices;
+        public int MeshTriangles;
+    }
+}

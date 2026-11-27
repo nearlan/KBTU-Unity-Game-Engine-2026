@@ -32,7 +32,7 @@ MonoBehaviour:
   wiggleFrequencyVariation: 0.35
   wavePhasePerPoint: 0.7
   gravity: {x: 0, y: -14, z: 0}
-  damping: 0.02
+  damping: 0.4
   maxPointSpeed: 8
   fixedTimestep: 0.016666668
   substeps: 2
@@ -40,8 +40,8 @@ MonoBehaviour:
   maxStepsPerFrame: 3
   bendingStiffness: 0.15
   collisionStiffness: 0.7
-  frictionAlong: 0.06
-  frictionLateral: 0.45
+  frictionAlong: 2.5
+  frictionLateral: 25
   environmentMask:
     serializedVersion: 2
     m_Bits: 4294967295
