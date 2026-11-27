@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8972cdb6827214847807d66cbdc8f4a6, type: 3}
   m_Name: WormSwarmSettings
   m_EditorClassIdentifier: RUSH.WormSwarm::RUSH.WormSwarm.WormSwarmSettings
-  wormCount: 100
+  wormCount: 50
   pointsPerWorm: 10
   seed: 12345
   spawnRadius: 3
@@ -26,7 +26,7 @@ MonoBehaviour:
   moveSpeedVariation: 0.3
   attackSpeedMultiplier: 1.4
   acceleration: 14
-  bodyPush: 4
+  bodyPush: 1
   wiggleAmplitude: 9
   wiggleFrequency: 2.2
   wiggleFrequencyVariation: 0.35

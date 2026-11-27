@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+
+namespace RUSH.WormSwarm
+{
+    [DisallowMultipleComponent]
+    public class WormSwarmController : MonoBehaviour
+    {
+        [SerializeField] private WormSwarmSettings settings;
+        [SerializeField] private Material material;
+        [SerializeField] private Transform target;
+        [SerializeField] private string targetTag = "Player";
+        [SerializeField] private bool spawnOnStart = true;
+
+        [Header("Debug")]
+        [SerializeField] private bool drawPoints;
+        [SerializeField] private bool drawConstraints;
+        [SerializeField] private bool drawTargets;
+        [SerializeField] private bool drawBounds = true;
+        [SerializeField] private bool showStats;
+
+        private readonly Stopwatch stopwatch = new();
+        private WormMeshRenderer meshRenderer;
+        private float accumulator;
+
+        public WormSimulation Simulation { get; private set; }
+        public WormSwarmSettings Settings => settings;
+        public Transform Target => target;
+        public SwarmStats Stats => Simulation?.Stats ?? default;
+        public bool IsSpawned => Simulation != null;
+
+        private void Start()
+        {
+            if (target == null && !string.IsNullOrEmpty(targetTag))
+            {
+                GameObject found = GameObject.FindGameObjectWithTag(targetTag);
+                if (found != null)
+                    target = found.transform;
+            }
+
+            if (spawnOnStart)
+                Spawn(settings.wormCount, settings.pointsPerWorm);
+        }
+
+        public void Spawn(int wormCount, int pointsPerWorm)
+        {
+            if (settings == null)
+            {
+                Debug.LogError("[WormSwarm] Settings are not assigned.", this);
+                return;
+            }
+
+            if (!settings.Validate(out string message))
+                Debug.LogWarning("[WormSwarm] " + message, this);
+
+            Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
+            {
+                Environment = new GroundPlaneCollider(transform.position.y)
+            };
+            Simulation.Spawn(transform.position, settings.spawnRadius, settings.seed);
+            accumulator = 0f;
+
+            if (meshRenderer == null)
+            {
+                GameObject meshObject = new("WormSwarmMesh", typeof(MeshFilter), typeof(MeshRenderer), typeof(WormMeshRenderer));
+                meshObject.transform.SetParent(transform, false);
+                meshRenderer = meshObject.GetComponent<WormMeshRenderer>();
+            }
+
+            meshRenderer.Initialize(Simulation, material);
+        }
+
+        private void Update()
+        {
+            if (Simulation == null)
+                return;
+
+            stopwatch.Restart();
+            float step = settings.fixedTimestep;
+            accumulator = Mathf.Min(accumulator + Time.deltaTime, step * settings.maxStepsPerFrame);
+            int steps = 0;
+
+            while (accumulator >= step)
+            {
+                UpdateTargets();
+                Simulation.Step(step);
+                accumulator -= step;
+                steps++;
+            }
+
+            stopwatch.Stop();
+            Simulation.Stats.StepsLastFrame = steps;
+            Simulation.Stats.SimulationMilliseconds = (float)stopwatch.Elapsed.TotalMilliseconds;
+        }
+
+        private void LateUpdate()
+        {
+            if (Simulation == null || meshRenderer == null)
+                return;
+
+            stopwatch.Restart();
+            meshRenderer.Render();
+            stopwatch.Stop();
+
+            Simulation.Stats.RenderingMilliseconds = (float)stopwatch.Elapsed.TotalMilliseconds;
+            Simulation.Stats.ActiveWorms = Simulation.AliveCount;
+            Simulation.Stats.ActivePoints = Simulation.AliveCount * Simulation.PointsPerWorm;
+            Simulation.Stats.MeshVertices = meshRenderer.VertexCount;
+            Simulation.Stats.MeshTriangles = meshRenderer.TriangleCount;
+        }
+
+        private void UpdateTargets()
+        {
+            WormData[] worms = Simulation.Worms;
+            bool hasTarget = target != null;
+            Vector3 destination = hasTarget ? target.position : Vector3.zero;
+
+            for (int w = 0; w < Simulation.WormCount; w++)
+            {
+                ref WormData worm = ref worms[w];
+                if (!worm.Alive)
+                    continue;
+
+                worm.HasTarget = hasTarget;
+                if (!hasTarget)
+                    continue;
+
+                Vector3 head = Simulation.Positions[worm.FirstPoint];
+                float distance = Vector3.Distance(head, destination);
+                float spread = Mathf.Clamp01(distance / 10f);
+                worm.Target = destination + worm.FormationOffset * spread;
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!showStats || Simulation == null)
+                return;
+
+            SwarmStats stats = Simulation.Stats;
+            GUI.Label(new Rect(10f, 10f, 420f, 140f),
+                $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
+                $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
+                $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}\n" +
+                $"Vertices {stats.MeshVertices}  triangles {stats.MeshTriangles}");
+        }
+
+        private void OnDrawGizmos()
+        {
+            if (Simulation == null)
+                return;
+
+            Vector3[] positions = Simulation.Positions;
+            WormData[] worms = Simulation.Worms;
+
+            for (int w = 0; w < Simulation.WormCount; w++)
+            {
+                WormData worm = worms[w];
+                if (!worm.Alive)
+                    continue;
+
+                for (int k = 0; k < worm.PointCount; k++)
+                {
+                    int i = worm.FirstPoint + k;
+                    if (drawPoints)
+                    {
+                        Gizmos.color = Simulation.Grounded[i] != 0 ? Color.green : Color.yellow;
+                        Gizmos.DrawWireSphere(positions[i], Simulation.Radii[i]);
+                    }
+
+                    if (drawConstraints && k > 0)
+                    {
+                        Gizmos.color = Color.cyan;
+                        Gizmos.DrawLine(positions[i - 1], positions[i]);
+                    }
+                }
+
+                if (drawTargets && worm.HasTarget)
+                {
+                    Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.4f);
+                    Gizmos.DrawLine(positions[worm.FirstPoint], worm.Target);
+                }
+            }
+
+            if (drawBounds && meshRenderer != null && meshRenderer.Mesh != null)
+            {
+                Gizmos.color = new Color(1f, 0.5f, 0f, 0.6f);
+                Bounds bounds = meshRenderer.Mesh.bounds;
+                Gizmos.DrawWireCube(bounds.center, bounds.size);
+            }
+        }
+    }
+}

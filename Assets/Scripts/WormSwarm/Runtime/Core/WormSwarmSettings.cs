@@ -41,8 +41,8 @@ namespace RUSH.WormSwarm
         [Min(0f)] public float attackSpeedMultiplier = 1.4f;
         [Tooltip("Steering acceleration of the head towards its target, in m/s^2.")]
         [Min(0f)] public float acceleration = 14f;
-        [Tooltip("Forward push applied to every body point along the body, in m/s^2.")]
-        [Min(0f)] public float bodyPush = 4f;
+        [Tooltip("Forward push of body points on surfaces, as a fraction of the along-body friction at the worm's speed. 1 lets the body keep up with the head.")]
+        [Range(0f, 2f)] public float bodyPush = 1f;
         [Tooltip("Lateral acceleration of the travelling body wave, in m/s^2.")]
         [Min(0f)] public float wiggleAmplitude = 9f;
         [Tooltip("Frequency of the body wave, in Hz.")]

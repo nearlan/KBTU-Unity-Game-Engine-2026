@@ -274,6 +274,7 @@ namespace RUSH.WormSwarm
                     }
 
                     float omega = wave * worm.WiggleFrequency;
+                    float push = s.frictionAlong * worm.Speed * worm.SpeedMultiplier * s.bodyPush * activity;
                     for (int k = 0; k < count; k++)
                     {
                         int i = first + k;
@@ -290,7 +291,7 @@ namespace RUSH.WormSwarm
                         }
 
                         if (Grounded[i] != 0)
-                            acceleration += tangent * (s.bodyPush * activity);
+                            acceleration += tangent * push;
 
                         accelerations[i] = acceleration;
                     }
