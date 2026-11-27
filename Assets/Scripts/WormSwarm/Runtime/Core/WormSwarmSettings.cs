@@ -87,12 +87,12 @@ namespace RUSH.WormSwarm
         [Header("Navigation")]
         [Tooltip("Seconds between path recalculations.")]
         [Min(0.05f)] public float navigationUpdateInterval = 0.5f;
-        [Tooltip("A path corner closer than this to a group centre is skipped.")]
-        [Min(0.1f)] public float waypointReachDistance = 1.5f;
+        [Tooltip("A worm moves on to the next path corner once its head is this close to the current one.")]
+        [Min(0.1f)] public float waypointReachDistance = 0.7f;
         [Tooltip("Radius of the personal offset of each worm around the shared waypoint.")]
         [Min(0f)] public float formationSpread = 1.2f;
         [Tooltip("Heads closer than this belong to the same navigation group.")]
-        [Min(0.1f)] public float groupLinkDistance = 2.5f;
+        [Min(0.1f)] public float groupLinkDistance = 4f;
         [Tooltip("Maximum number of separately navigating groups.")]
         [Range(1, 8)] public int maxNavigationGroups = 4;
         [Tooltip("Seconds without progress before a worm tries to unstick itself.")]

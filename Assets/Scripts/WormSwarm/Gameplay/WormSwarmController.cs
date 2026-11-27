@@ -17,6 +17,7 @@ namespace RUSH.WormSwarm
         [SerializeField] private bool drawPoints;
         [SerializeField] private bool drawConstraints;
         [SerializeField] private bool drawTargets;
+        [SerializeField] private bool drawNavigation = true;
         [SerializeField] private bool drawBounds = true;
         [SerializeField] private bool showStats;
 
@@ -24,12 +25,16 @@ namespace RUSH.WormSwarm
         private WormMeshRenderer meshRenderer;
         private EnvironmentCollisionSolver environment;
         private CharacterController targetController;
+        private SwarmNavigation navigation;
         private float accumulator;
+        private float simulationTime;
 
         public WormSimulation Simulation { get; private set; }
         public WormSwarmSettings Settings => settings;
         public Transform Target => target;
         public SwarmStats Stats => Simulation?.Stats ?? default;
+        public SwarmAI AI { get; private set; }
+        public SwarmState State => AI?.State ?? SwarmState.Idle;
         public bool IsSpawned => Simulation != null;
 
         private void Start()
@@ -66,7 +71,10 @@ namespace RUSH.WormSwarm
                 Environment = environment
             };
             Simulation.Spawn(transform.position, settings.spawnRadius, settings.seed);
+            navigation = new SwarmNavigation(settings.maxNavigationGroups);
+            AI = new SwarmAI(settings, navigation, transform.position);
             accumulator = 0f;
+            simulationTime = 0f;
 
             if (meshRenderer == null)
             {
@@ -91,8 +99,10 @@ namespace RUSH.WormSwarm
             while (accumulator >= step)
             {
                 UpdateTargetObstacle();
-                UpdateTargets();
+                bool hasTarget = HasLiveTarget();
+                AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, step, simulationTime);
                 Simulation.Step(step);
+                simulationTime += step;
                 accumulator -= step;
                 steps++;
             }
@@ -118,6 +128,11 @@ namespace RUSH.WormSwarm
             Simulation.Stats.MeshTriangles = meshRenderer.TriangleCount;
         }
 
+        protected virtual bool HasLiveTarget()
+        {
+            return target != null && target.gameObject.activeInHierarchy;
+        }
+
         private void OnDestroy()
         {
             environment?.Dispose();
@@ -141,36 +156,14 @@ namespace RUSH.WormSwarm
             Simulation.SetObstacle(0, center - up, center + up, radius);
         }
 
-        private void UpdateTargets()
-        {
-            WormData[] worms = Simulation.Worms;
-            bool hasTarget = target != null;
-            Vector3 destination = hasTarget ? target.position : Vector3.zero;
-
-            for (int w = 0; w < Simulation.WormCount; w++)
-            {
-                ref WormData worm = ref worms[w];
-                if (!worm.Alive)
-                    continue;
-
-                worm.HasTarget = hasTarget;
-                if (!hasTarget)
-                    continue;
-
-                Vector3 head = Simulation.Positions[worm.FirstPoint];
-                float distance = Vector3.Distance(head, destination);
-                float spread = Mathf.Clamp01(distance / 10f);
-                worm.Target = destination + worm.FormationOffset * spread;
-            }
-        }
-
         private void OnGUI()
         {
             if (!showStats || Simulation == null)
                 return;
 
             SwarmStats stats = Simulation.Stats;
-            GUI.Label(new Rect(10f, 10f, 420f, 140f),
+            GUI.Label(new Rect(10f, 10f, 460f, 160f),
+                $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
                 $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}\n" +
@@ -211,6 +204,17 @@ namespace RUSH.WormSwarm
                 {
                     Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.4f);
                     Gizmos.DrawLine(positions[worm.FirstPoint], worm.Target);
+                }
+            }
+
+            if (drawNavigation && navigation != null)
+            {
+                for (int g = 0; g < navigation.GroupCount; g++)
+                {
+                    Gizmos.color = g == navigation.MainGroup ? Color.magenta : new Color(0.6f, 0.3f, 1f);
+                    Gizmos.DrawWireSphere(navigation.Centroid(g), 0.4f + Mathf.Sqrt(navigation.Members(g)) * 0.1f);
+                    for (int c = 1; c < navigation.CornerCount(g); c++)
+                        Gizmos.DrawLine(navigation.Corner(g, c - 1) + Vector3.up * 0.1f, navigation.Corner(g, c) + Vector3.up * 0.1f);
                 }
             }
 
