@@ -1,3 +1,4 @@
+using Unity.Collections;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -19,8 +20,8 @@ namespace RUSH.WormSwarm
 
                 Vector3 origin = ray.origin;
                 Vector3 direction = ray.direction;
-                Vector3[] positions = simulation.Positions;
-                float[] radii = simulation.Radii;
+                NativeArray<Vector3> positions = simulation.Positions;
+                NativeArray<float> radii = simulation.Radii;
                 WormData[] worms = simulation.Worms;
 
                 for (int w = 0; w < simulation.WormCount; w++)

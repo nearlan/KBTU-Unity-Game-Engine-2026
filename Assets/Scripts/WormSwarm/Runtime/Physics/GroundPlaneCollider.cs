@@ -1,3 +1,4 @@
+using Unity.Collections;
 using UnityEngine;
 
 namespace RUSH.WormSwarm
@@ -13,9 +14,9 @@ namespace RUSH.WormSwarm
 
         public void Resolve(WormSimulation simulation, float deltaTime)
         {
-            Vector3[] positions = simulation.Positions;
-            float[] radii = simulation.Radii;
-            byte[] active = simulation.PointActive;
+            NativeArray<Vector3> positions = simulation.Positions;
+            NativeArray<float> radii = simulation.Radii;
+            NativeArray<byte> active = simulation.PointActive;
 
             for (int i = 0; i < simulation.PointCount; i++)
             {
@@ -26,7 +27,9 @@ namespace RUSH.WormSwarm
                 if (positions[i].y >= floor + EnvironmentCollisionSolver.ContactMargin)
                     continue;
 
-                positions[i].y = Mathf.Max(positions[i].y, floor);
+                Vector3 position = positions[i];
+                position.y = Mathf.Max(position.y, floor);
+                positions[i] = position;
                 simulation.MarkContact(i, Vector3.up);
             }
         }

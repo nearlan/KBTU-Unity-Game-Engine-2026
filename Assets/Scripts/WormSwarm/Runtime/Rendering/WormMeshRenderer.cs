@@ -95,7 +95,7 @@ namespace RUSH.WormSwarm
             Release();
         }
 
-        private void Release()
+        public void Release()
         {
             if (meshFilter != null)
                 meshFilter.sharedMesh = null;
@@ -106,6 +106,9 @@ namespace RUSH.WormSwarm
             if (palette != null)
                 DestroyAsset(palette);
 
+            builder?.Dispose();
+            builder = null;
+            simulation = null;
             mesh = null;
             palette = null;
         }

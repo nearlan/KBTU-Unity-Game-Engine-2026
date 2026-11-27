@@ -19,6 +19,7 @@ namespace RUSH.WormSwarm.Tests
         [TearDown]
         public void TearDown()
         {
+            simulation.Dispose();
             Object.DestroyImmediate(settings);
         }
 

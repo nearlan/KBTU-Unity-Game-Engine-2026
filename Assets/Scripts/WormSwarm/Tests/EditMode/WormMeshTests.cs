@@ -6,6 +6,8 @@ namespace RUSH.WormSwarm.Tests
     public class WormMeshTests
     {
         private WormSwarmSettings settings;
+        private WormSimulation simulation;
+        private WormMeshBuilder builder;
 
         [SetUp]
         public void SetUp()
@@ -17,6 +19,10 @@ namespace RUSH.WormSwarm.Tests
         [TearDown]
         public void TearDown()
         {
+            builder?.Dispose();
+            simulation?.Dispose();
+            builder = null;
+            simulation = null;
             Object.DestroyImmediate(settings);
         }
 
@@ -26,8 +32,8 @@ namespace RUSH.WormSwarm.Tests
         public void Topology_HasExpectedCountsAndValidIndices(int worms, int points, int sides)
         {
             settings.meshSides = sides;
-            WormSimulation simulation = Spawn(worms, points);
-            WormMeshBuilder builder = new(worms, points, sides);
+            simulation = Spawn(worms, points);
+            builder = new WormMeshBuilder(worms, points, sides);
             builder.BuildIndices(simulation.Worms);
 
             Assert.AreEqual(worms * (points * sides + 2), builder.VertexCount);
@@ -39,8 +45,8 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Triangles_FaceOutwards()
         {
-            WormSimulation simulation = Spawn(3, 10);
-            WormMeshBuilder builder = new(3, 10, 5);
+            simulation = Spawn(3, 10);
+            builder = new WormMeshBuilder(3, 10, 5);
             builder.BuildIndices(simulation.Worms);
             builder.BuildVertices(simulation);
 
@@ -58,8 +64,8 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Normals_AreUnitLength()
         {
-            WormSimulation simulation = Spawn(5, 10);
-            WormMeshBuilder builder = new(5, 10, 5);
+            simulation = Spawn(5, 10);
+            builder = new WormMeshBuilder(5, 10, 5);
             builder.BuildVertices(simulation);
 
             foreach (Vector3 normal in builder.Normals)
@@ -69,14 +75,14 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Rings_DoNotTwistAlongBendingBody()
         {
-            WormSimulation simulation = Spawn(1, 12);
+            simulation = Spawn(1, 12);
             for (int k = 0; k < 12; k++)
             {
                 float angle = k * 0.35f;
                 simulation.Positions[k] = new Vector3(Mathf.Cos(angle), 0.2f * k, Mathf.Sin(angle)) * 0.5f;
             }
 
-            WormMeshBuilder builder = new(1, 12, 5);
+            builder = new WormMeshBuilder(1, 12, 5);
             builder.BuildVertices(simulation);
 
             for (int k = 0; k < 11; k++)
@@ -90,8 +96,8 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void DeadWorms_AreRemovedFromIndices()
         {
-            WormSimulation simulation = Spawn(4, 8);
-            WormMeshBuilder builder = new(4, 8, 5);
+            simulation = Spawn(4, 8);
+            builder = new WormMeshBuilder(4, 8, 5);
             builder.BuildIndices(simulation.Worms);
             int full = builder.IndexCount;
 
@@ -106,9 +112,9 @@ namespace RUSH.WormSwarm.Tests
 
         private WormSimulation Spawn(int worms, int points)
         {
-            WormSimulation simulation = new(settings, worms, points);
-            simulation.Spawn(Vector3.zero, 2f, 3);
-            return simulation;
+            WormSimulation created = new(settings, worms, points);
+            created.Spawn(Vector3.zero, 2f, 3);
+            return created;
         }
     }
 }

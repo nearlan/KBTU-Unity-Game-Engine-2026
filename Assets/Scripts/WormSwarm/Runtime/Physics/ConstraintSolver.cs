@@ -1,10 +1,11 @@
-using UnityEngine;
+using Unity.Collections;
+using Unity.Mathematics;
 
 namespace RUSH.WormSwarm
 {
     public static class ConstraintSolver
     {
-        public static void SolveWorm(Vector3[] positions, float[] inverseMass, int first, int count,
+        public static void SolveWorm(NativeArray<float3> positions, NativeArray<float> inverseMass, int first, int count,
             float restLength, float bendRestLength, float bendStiffness)
         {
             int last = first + count - 1;
@@ -18,24 +19,24 @@ namespace RUSH.WormSwarm
                 SolveMinimumDistance(positions, inverseMass, i, i + 2, bendRestLength, bendStiffness);
         }
 
-        public static void SolveDistance(Vector3[] positions, float[] inverseMass, int a, int b, float restLength, float stiffness)
+        public static void SolveDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b, float restLength, float stiffness)
         {
-            Vector3 delta = positions[b] - positions[a];
-            float length = delta.magnitude;
-            float weight = inverseMass[a] + inverseMass[b];
+            float3 delta = positions[b] - positions[a];
+            float length = math.length(delta);
+            float weightA = inverseMass[a];
+            float weightB = inverseMass[b];
+            float weight = weightA + weightB;
             if (length < 1e-6f || weight <= 0f)
                 return;
 
             float correction = (length - restLength) / (length * weight) * stiffness;
-            positions[a] += delta * (inverseMass[a] * correction);
-            positions[b] -= delta * (inverseMass[b] * correction);
+            positions[a] += delta * (weightA * correction);
+            positions[b] -= delta * (weightB * correction);
         }
 
-        public static void SolveMinimumDistance(Vector3[] positions, float[] inverseMass, int a, int b, float minimumLength, float stiffness)
+        public static void SolveMinimumDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b, float minimumLength, float stiffness)
         {
-            Vector3 delta = positions[b] - positions[a];
-            float lengthSquared = delta.sqrMagnitude;
-            if (lengthSquared >= minimumLength * minimumLength)
+            if (math.lengthsq(positions[b] - positions[a]) >= minimumLength * minimumLength)
                 return;
 
             SolveDistance(positions, inverseMass, a, b, minimumLength, stiffness);

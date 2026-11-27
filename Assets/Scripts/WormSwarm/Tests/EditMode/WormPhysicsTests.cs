@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace RUSH.WormSwarm.Tests
@@ -6,6 +8,7 @@ namespace RUSH.WormSwarm.Tests
     public class WormPhysicsTests
     {
         private WormSwarmSettings settings;
+        private WormSimulation simulation;
 
         [SetUp]
         public void SetUp()
@@ -16,41 +19,43 @@ namespace RUSH.WormSwarm.Tests
         [TearDown]
         public void TearDown()
         {
+            simulation?.Dispose();
+            simulation = null;
             Object.DestroyImmediate(settings);
         }
 
         [Test]
         public void DistanceConstraint_ConvergesToRestLength()
         {
-            Vector3[] positions = { Vector3.zero, new(2f, 0f, 0f) };
-            float[] inverseMass = { 1f, 1f };
+            using NativeArray<float3> positions = new(new[] { float3.zero, new float3(2f, 0f, 0f) }, Allocator.Temp);
+            using NativeArray<float> inverseMass = new(new[] { 1f, 1f }, Allocator.Temp);
 
             for (int i = 0; i < 10; i++)
                 ConstraintSolver.SolveDistance(positions, inverseMass, 0, 1, 1f, 1f);
 
-            Assert.AreEqual(1f, Vector3.Distance(positions[0], positions[1]), 1e-4f);
+            Assert.AreEqual(1f, math.distance(positions[0], positions[1]), 1e-4f);
             Assert.AreEqual(1f, (positions[0] + positions[1]).x * 0.5f, 1e-4f, "Equal masses must move symmetrically around the midpoint.");
         }
 
         [Test]
         public void DistanceConstraint_PinnedPointDoesNotMove()
         {
-            Vector3[] positions = { Vector3.zero, new(0f, -3f, 0f) };
-            float[] inverseMass = { 0f, 1f };
+            using NativeArray<float3> positions = new(new[] { float3.zero, new float3(0f, -3f, 0f) }, Allocator.Temp);
+            using NativeArray<float> inverseMass = new(new[] { 0f, 1f }, Allocator.Temp);
 
             ConstraintSolver.SolveDistance(positions, inverseMass, 0, 1, 1f, 1f);
 
-            Assert.AreEqual(Vector3.zero, positions[0]);
+            Assert.AreEqual(0f, math.length(positions[0]), 1e-6f);
             Assert.AreEqual(-1f, positions[1].y, 1e-4f);
         }
 
         [Test]
         public void Verlet_FreeFallMatchesAnalyticSolution()
         {
-            Vector3[] positions = { Vector3.zero };
-            Vector3[] previous = { Vector3.zero };
-            Vector3[] accelerations = { new(0f, -10f, 0f) };
-            byte[] active = { 1 };
+            using NativeArray<float3> positions = new(1, Allocator.Temp);
+            using NativeArray<float3> previous = new(1, Allocator.Temp);
+            using NativeArray<float3> accelerations = new(new[] { new float3(0f, -10f, 0f) }, Allocator.Temp);
+            using NativeArray<byte> active = new(new byte[] { 1 }, Allocator.Temp);
             const float step = 0.01f;
             const int steps = 100;
 
@@ -64,20 +69,20 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Verlet_InactivePointsAreSkipped()
         {
-            Vector3[] positions = { Vector3.one };
-            Vector3[] previous = { Vector3.one };
-            Vector3[] accelerations = { new(0f, -10f, 0f) };
-            byte[] active = { 0 };
+            using NativeArray<float3> positions = new(new[] { new float3(1f) }, Allocator.Temp);
+            using NativeArray<float3> previous = new(new[] { new float3(1f) }, Allocator.Temp);
+            using NativeArray<float3> accelerations = new(new[] { new float3(0f, -10f, 0f) }, Allocator.Temp);
+            using NativeArray<byte> active = new(new byte[] { 0 }, Allocator.Temp);
 
             VerletSolver.Integrate(positions, previous, accelerations, active, 1, 0.02f, 0f, 100f);
 
-            Assert.AreEqual(Vector3.one, positions[0]);
+            Assert.AreEqual(1f, positions[0].y);
         }
 
         [Test]
         public void Worm_KeepsBodyLengthWhileCrawling()
         {
-            WormSimulation simulation = CreateSingleWorm(10);
+            simulation = CreateSingleWorm(10);
             ref WormData worm = ref simulation.Worms[0];
             worm.HasTarget = true;
             worm.Target = new Vector3(20f, 0f, 20f);
@@ -96,7 +101,7 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Worm_CrawlsTowardsTarget()
         {
-            WormSimulation simulation = CreateSingleWorm(8);
+            simulation = CreateSingleWorm(8);
             Vector3 target = new(10f, 0f, 0f);
             ref WormData worm = ref simulation.Worms[0];
             worm.HasTarget = true;
@@ -113,7 +118,7 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Worm_RestsOnGround()
         {
-            WormSimulation simulation = CreateSingleWorm(8);
+            simulation = CreateSingleWorm(8);
             for (int step = 0; step < 120; step++)
                 simulation.Step(settings.fixedTimestep);
 
@@ -124,7 +129,7 @@ namespace RUSH.WormSwarm.Tests
         [Test]
         public void Kill_DeactivatesPointsAndCountsAlive()
         {
-            WormSimulation simulation = new(settings, 3, 8);
+            simulation = new WormSimulation(settings, 3, 8);
             simulation.Spawn(Vector3.zero, 1f, 1);
 
             Assert.IsTrue(simulation.Kill(1));
@@ -135,12 +140,12 @@ namespace RUSH.WormSwarm.Tests
 
         private WormSimulation CreateSingleWorm(int points)
         {
-            WormSimulation simulation = new(settings, 1, points)
+            WormSimulation created = new(settings, 1, points)
             {
                 Environment = new GroundPlaneCollider(0f)
             };
-            simulation.Spawn(Vector3.zero, 0f, 7);
-            return simulation;
+            created.Spawn(Vector3.zero, 0f, 7);
+            return created;
         }
 
         private static float MaxSegmentError(WormSimulation simulation, int wormIndex)

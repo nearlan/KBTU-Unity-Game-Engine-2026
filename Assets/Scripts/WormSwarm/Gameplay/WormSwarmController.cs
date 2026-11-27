@@ -78,8 +78,7 @@ namespace RUSH.WormSwarm
             if (!settings.Validate(out string message))
                 Debug.LogWarning("[WormSwarm] " + message, this);
 
-            environment?.Dispose();
-            dynamicEnvironment?.Dispose();
+            ReleaseSimulation();
             Transform ignored = target != null ? target.root : null;
             environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored);
             dynamicEnvironment = settings.dynamicObstacleMask != 0 ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored) : null;
@@ -199,10 +198,25 @@ namespace RUSH.WormSwarm
 
         private void OnDestroy()
         {
+            ReleaseSimulation();
+        }
+
+        private void ReleaseSimulation()
+        {
+            if (hitDetection != null)
+                ShootableRegistry.Unregister(hitDetection);
+
+            if (meshRenderer != null)
+                meshRenderer.Release();
+
+            (Simulation?.Environment as SdfCollisionSolver)?.Dispose();
+            Simulation?.Dispose();
             environment?.Dispose();
             dynamicEnvironment?.Dispose();
+            Simulation = null;
             environment = null;
             dynamicEnvironment = null;
+            hitDetection = null;
         }
 
         private void UpdateTargetObstacle()
@@ -245,7 +259,7 @@ namespace RUSH.WormSwarm
             if (Simulation == null)
                 return;
 
-            Vector3[] positions = Simulation.Positions;
+            var positions = Simulation.Positions;
             WormData[] worms = Simulation.Worms;
 
             for (int w = 0; w < Simulation.WormCount; w++)

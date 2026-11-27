@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using Unity.Profiling;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -47,7 +48,7 @@ namespace RUSH.WormSwarm
             if (!Enabled)
                 return;
 
-            byte[] active = simulation.PointActive;
+            NativeArray<byte> active = simulation.PointActive;
             int queries = 0;
 
             for (int i = 0; i < simulation.PointCount; i++)
@@ -61,7 +62,7 @@ namespace RUSH.WormSwarm
 
         public int ResolvePoint(WormSimulation simulation, int i)
         {
-            Vector3[] positions = simulation.Positions;
+            NativeArray<Vector3> positions = simulation.Positions;
             float radius = simulation.Radii[i];
             Vector3 position = positions[i];
             int queries = 0;

@@ -1,139 +1,203 @@
+using System;
 using System.Collections.Generic;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using Unity.Profiling;
-using UnityEngine;
 
 namespace RUSH.WormSwarm
 {
-    public sealed class SdfCollisionSolver : IEnvironmentCollider
+    public sealed class SdfCollisionSolver : IEnvironmentCollider, IDisposable
     {
-        private const float Skin = 0.002f;
-        private const float SweepThreshold = 0.5f;
-        private const float DeepRatio = 0.95f;
-        private const int MaxTraceSteps = 24;
-        private const int OverlapIterations = 2;
+        private static readonly ProfilerMarker FallbackMarker = new("WormSwarm.SdfFallback");
 
-        private static readonly ProfilerMarker ResolveMarker = new("WormSwarm.SdfCollision");
-
-        private readonly WormSdfData[] volumes;
-        private readonly EnvironmentCollisionSolver fallback;
+        private SdfField field;
+        private NativeArray<byte> fallbackFlags;
+        private NativeArray<int> fallbackIndices;
 
         public SdfCollisionSolver(IReadOnlyList<WormSdfData> data, EnvironmentCollisionSolver fallback)
         {
-            volumes = new WormSdfData[data.Count];
-            for (int i = 0; i < data.Count; i++)
-                volumes[i] = data[i];
-            this.fallback = fallback;
+            field = SdfField.Create(data);
+            Fallback = fallback;
         }
 
-        public int VolumeCount => volumes.Length;
+        public EnvironmentCollisionSolver Fallback { get; }
+        public int VolumeCount => field.Volumes.Length;
+
+        public JobHandle Schedule(WormSimulation simulation, NativeArray<int> totals, JobHandle dependency)
+        {
+            EnsureFlags(simulation.PointCount);
+            JobHandle handle = new SdfCollisionJob
+            {
+                Field = field,
+                Positions = simulation.Points,
+                Previous = simulation.PreviousPoints,
+                Radii = simulation.Radii,
+                Active = simulation.PointActive,
+                Grounded = simulation.Grounded,
+                ContactNormals = simulation.Normals,
+                Fallback = fallbackFlags,
+                Margin = EnvironmentCollisionSolver.ContactMargin
+            }.ScheduleParallel(simulation.PointCount, 128, dependency);
+
+            return new CollectFlaggedJob
+            {
+                Flags = fallbackFlags,
+                Active = simulation.PointActive,
+                Indices = fallbackIndices,
+                Totals = totals,
+                Count = simulation.PointCount
+            }.Schedule(handle);
+        }
+
+        public int ResolveFallback(WormSimulation simulation, NativeArray<int> totals)
+        {
+            using (FallbackMarker.Auto())
+            {
+                int queries = 0;
+                int flagged = totals[CounterSlot.Flagged];
+                if (Fallback != null)
+                {
+                    for (int k = 0; k < flagged; k++)
+                        queries += Fallback.ResolvePoint(simulation, fallbackIndices[k]);
+                }
+
+                simulation.Stats.EnvironmentQueries += queries;
+                return queries;
+            }
+        }
 
         public void Resolve(WormSimulation simulation, float deltaTime)
         {
-            using (ResolveMarker.Auto())
+            NativeArray<int> totals = new(CounterSlot.Count, Allocator.TempJob);
+            try
             {
-                Vector3[] positions = simulation.Positions;
-                Vector3[] previous = simulation.Previous;
-                float[] radii = simulation.Radii;
-                byte[] active = simulation.PointActive;
-                float margin = EnvironmentCollisionSolver.ContactMargin;
-                int sdfPoints = 0;
-                int queries = 0;
-
-                for (int i = 0; i < simulation.PointCount; i++)
-                {
-                    if (active[i] == 0)
-                        continue;
-
-                    Vector3 position = positions[i];
-                    WormSdfData sdf = FindVolume(position);
-                    if (sdf == null)
-                    {
-                        if (fallback != null)
-                            queries += fallback.ResolvePoint(simulation, i);
-                        continue;
-                    }
-
-                    sdfPoints++;
-                    float radius = radii[i];
-                    Vector3 start = previous[i];
-                    Vector3 motion = position - start;
-                    float distance = motion.magnitude;
-
-                    if (distance > radius * SweepThreshold && sdf.Contains(start))
-                        position = Trace(simulation, i, sdf, start, motion / distance, distance, radius, position);
-
-                    bool deep = false;
-                    for (int iteration = 0; iteration < OverlapIterations; iteration++)
-                    {
-                        float surface = sdf.Sample(position, out Vector3 gradient);
-                        if (surface >= radius + margin)
-                            break;
-
-                        float length = gradient.magnitude;
-                        if (length < 1e-4f || surface <= -sdf.MaxDistance * DeepRatio)
-                        {
-                            deep = true;
-                            break;
-                        }
-
-                        Vector3 normal = gradient / length;
-                        if (surface < radius)
-                            position += normal * (radius - surface + Skin);
-                        simulation.MarkContact(i, normal);
-                    }
-
-                    positions[i] = position;
-                    if (deep && fallback != null)
-                        queries += fallback.ResolvePoint(simulation, i);
-                }
-
-                simulation.Stats.SdfPoints += sdfPoints;
-                simulation.Stats.EnvironmentQueries += queries;
+                Schedule(simulation, totals, default).Complete();
+                ResolveFallback(simulation, totals);
+                simulation.Stats.SdfPoints += totals[CounterSlot.Clean];
+            }
+            finally
+            {
+                totals.Dispose();
             }
         }
 
-        private static Vector3 Trace(WormSimulation simulation, int point, WormSdfData sdf, Vector3 start, Vector3 direction,
-            float distance, float radius, Vector3 end)
+        public void Dispose()
         {
-            float minimumStep = sdf.VoxelSize * 0.25f;
-            float travelled = 0f;
-
-            for (int step = 0; step < MaxTraceSteps && travelled < distance; step++)
-            {
-                Vector3 probe = start + direction * travelled;
-                float clearance = sdf.Sample(probe, out Vector3 gradient) - radius;
-                if (clearance > 0f)
-                {
-                    travelled += Mathf.Max(clearance, minimumStep);
-                    continue;
-                }
-
-                float length = gradient.magnitude;
-                if (length < 1e-4f)
-                    return end;
-
-                Vector3 normal = gradient / length;
-                Vector3 remaining = direction * (distance - travelled);
-                float into = Vector3.Dot(remaining, normal);
-                if (into < 0f)
-                    remaining -= normal * into;
-
-                simulation.MarkContact(point, normal);
-                return probe + remaining + normal * Skin;
-            }
-
-            return end;
+            field.Dispose();
+            if (fallbackFlags.IsCreated)
+                fallbackFlags.Dispose();
+            if (fallbackIndices.IsCreated)
+                fallbackIndices.Dispose();
         }
 
-        private WormSdfData FindVolume(Vector3 position)
+        private void EnsureFlags(int count)
         {
-            for (int v = 0; v < volumes.Length; v++)
+            if (fallbackFlags.IsCreated && fallbackFlags.Length >= count)
+                return;
+
+            if (fallbackFlags.IsCreated)
+                fallbackFlags.Dispose();
+            if (fallbackIndices.IsCreated)
+                fallbackIndices.Dispose();
+            fallbackFlags = new NativeArray<byte>(count, Allocator.Persistent);
+            fallbackIndices = new NativeArray<int>(count, Allocator.Persistent);
+        }
+
+        [BurstCompile]
+        private struct SdfCollisionJob : IJobFor
+        {
+            private const float Skin = 0.002f;
+            private const float SweepThreshold = 0.5f;
+            private const float DeepRatio = 0.95f;
+            private const int MaxTraceSteps = 24;
+            private const int OverlapIterations = 2;
+
+            [ReadOnly] public SdfField Field;
+            [ReadOnly] public NativeArray<float3> Previous;
+            [ReadOnly] public NativeArray<float> Radii;
+            [ReadOnly] public NativeArray<byte> Active;
+            public NativeArray<float3> Positions;
+            public NativeArray<byte> Grounded;
+            public NativeArray<float3> ContactNormals;
+            public NativeArray<byte> Fallback;
+            public float Margin;
+
+            public void Execute(int i)
             {
-                if (volumes[v].Contains(position))
-                    return volumes[v];
+                Fallback[i] = 0;
+                if (Active[i] == 0)
+                    return;
+
+                float3 position = Positions[i];
+                int volume = Field.Find(position);
+                if (volume < 0)
+                {
+                    Fallback[i] = 1;
+                    return;
+                }
+
+                float radius = Radii[i];
+                float3 start = Previous[i];
+                float3 motion = position - start;
+                float distance = math.length(motion);
+                if (distance > radius * SweepThreshold && Field.Contains(volume, start))
+                    position = Trace(i, volume, start, motion / distance, distance, radius, position);
+
+                for (int iteration = 0; iteration < OverlapIterations; iteration++)
+                {
+                    float surface = Field.Sample(volume, position, out float3 gradient);
+                    if (surface >= radius + Margin)
+                        break;
+
+                    float length = math.length(gradient);
+                    if (length < 1e-4f || surface <= -Field.MaxDistance(volume) * DeepRatio)
+                    {
+                        Fallback[i] = 1;
+                        break;
+                    }
+
+                    float3 normal = gradient / length;
+                    if (surface < radius)
+                        position += normal * (radius - surface + Skin);
+                    SimulationMath.MarkContact(Grounded, ContactNormals, i, normal);
+                }
+
+                Positions[i] = position;
             }
 
-            return null;
+            private float3 Trace(int point, int volume, float3 start, float3 direction, float distance, float radius, float3 end)
+            {
+                float minimumStep = Field.VoxelSize(volume) * 0.25f;
+                float travelled = 0f;
+
+                for (int step = 0; step < MaxTraceSteps && travelled < distance; step++)
+                {
+                    float3 probe = start + direction * travelled;
+                    float clearance = Field.Sample(volume, probe, out float3 gradient) - radius;
+                    if (clearance > 0f)
+                    {
+                        travelled += math.max(clearance, minimumStep);
+                        continue;
+                    }
+
+                    float length = math.length(gradient);
+                    if (length < 1e-4f)
+                        return end;
+
+                    float3 normal = gradient / length;
+                    float3 remaining = direction * (distance - travelled);
+                    float into = math.dot(remaining, normal);
+                    if (into < 0f)
+                        remaining -= normal * into;
+
+                    SimulationMath.MarkContact(Grounded, ContactNormals, point, normal);
+                    return probe + remaining + normal * Skin;
+                }
+
+                return end;
+            }
         }
     }
 }

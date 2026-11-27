@@ -102,7 +102,7 @@ namespace RUSH.WormSwarm.Tests
             WormSwarmSettings settings = ScriptableObject.CreateInstance<WormSwarmSettings>();
             try
             {
-                WormSimulation simulation = new(settings, 1, 4);
+                using WormSimulation simulation = new(settings, 1, 4);
                 simulation.Spawn(Area, 0f, 1);
                 Vector3 inside = Area + new Vector3(0f, 0.45f, 0f);
                 for (int i = 0; i < simulation.PointCount; i++)
@@ -111,7 +111,7 @@ namespace RUSH.WormSwarm.Tests
                     simulation.Previous[i] = simulation.Positions[i];
                 }
 
-                SdfCollisionSolver solver = new(new[] { data }, null);
+                using SdfCollisionSolver solver = new(new[] { data }, null);
                 solver.Resolve(simulation, settings.fixedTimestep);
 
                 for (int i = 0; i < simulation.PointCount; i++)

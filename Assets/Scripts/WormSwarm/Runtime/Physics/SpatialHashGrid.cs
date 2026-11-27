@@ -1,119 +1,238 @@
 using System;
-using Unity.Profiling;
-using UnityEngine;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 
 namespace RUSH.WormSwarm
 {
-    public sealed class SpatialHashGrid
+    public sealed class SpatialHashGrid : IDisposable
     {
-        public const int NeighborCells = 27;
+        public const int NeighborsPerPoint = 32;
+        public const int ExcludedNeighbors = 2;
 
-        private static readonly ProfilerMarker BuildMarker = new("WormSwarm.GridBuild");
+        private NativeArray<int> bucketStart;
+        private NativeArray<int> cursor;
+        private NativeArray<int> entries;
+        private NativeArray<int> pointBucket;
+        private NativeArray<int> neighbors;
+        private NativeArray<int> neighborCounts;
+        private NativeArray<int> checks;
+        private NativeArray<int> overflow;
 
-        private readonly int[] bucketStart;
-        private readonly int[] cursor;
-        private readonly int[] entries;
-        private readonly int[] stamps;
-        private int stamp;
-        private readonly int mask;
-        private float inverseCellSize;
-
-        public SpatialHashGrid(int capacity, int buckets, float cellSize)
+        public SpatialHashGrid(int capacity, int buckets)
         {
-            BucketCount = Mathf.NextPowerOfTwo(Mathf.Max(64, buckets));
-            mask = BucketCount - 1;
-            bucketStart = new int[BucketCount + 1];
-            cursor = new int[BucketCount];
-            entries = new int[capacity];
-            stamps = new int[BucketCount];
-            CellSize = cellSize;
+            Capacity = capacity;
+            BucketCount = math.ceilpow2(math.max(64, buckets));
+            Mask = BucketCount - 1;
+            bucketStart = new NativeArray<int>(BucketCount + 1, Allocator.Persistent);
+            cursor = new NativeArray<int>(BucketCount, Allocator.Persistent);
+            entries = new NativeArray<int>(capacity, Allocator.Persistent);
+            pointBucket = new NativeArray<int>(capacity, Allocator.Persistent);
+            neighbors = new NativeArray<int>(capacity * NeighborsPerPoint, Allocator.Persistent);
+            neighborCounts = new NativeArray<int>(capacity, Allocator.Persistent);
+            checks = new NativeArray<int>(capacity, Allocator.Persistent);
+            overflow = new NativeArray<int>(capacity, Allocator.Persistent);
         }
 
+        public int Capacity { get; }
         public int BucketCount { get; }
-        public int EntryCount { get; private set; }
+        public int Mask { get; }
+        public NativeArray<int> BucketStart => bucketStart;
+        public NativeArray<int> Entries => entries;
+        public NativeArray<int> Neighbors => neighbors;
+        public NativeArray<int> NeighborCounts => neighborCounts;
+        public int EntryCount => bucketStart[BucketCount];
 
-        public float CellSize
+        public JobHandle ScheduleBuild(NativeArray<float3> positions, NativeArray<byte> active, int count, float cellSize, JobHandle dependency)
         {
-            get => 1f / inverseCellSize;
-            set => inverseCellSize = 1f / Mathf.Max(1e-4f, value);
+            return new GridBuildJob
+            {
+                Positions = positions,
+                Active = active,
+                Count = count,
+                InverseCellSize = 1f / math.max(1e-4f, cellSize),
+                Mask = Mask,
+                BucketStart = bucketStart,
+                Cursor = cursor,
+                Entries = entries,
+                PointBucket = pointBucket
+            }.Schedule(dependency);
         }
 
-        public int[] BucketStart => bucketStart;
-        public int[] Entries => entries;
-
-        public void Build(Vector3[] positions, byte[] active, int count)
+        public JobHandle ScheduleNeighbors(NativeArray<float3> positions, NativeArray<float> radii, NativeArray<int> pointWorm,
+            NativeArray<byte> active, int count, float cellSize, float margin, JobHandle dependency)
         {
-            using (BuildMarker.Auto())
+            return new CollectNeighborsJob
             {
-                Array.Clear(bucketStart, 0, bucketStart.Length);
+                Positions = positions,
+                Radii = radii,
+                PointWorm = pointWorm,
+                Active = active,
+                InverseCellSize = 1f / math.max(1e-4f, cellSize),
+                Mask = Mask,
+                Margin = margin,
+                BucketStart = bucketStart,
+                Entries = entries,
+                Neighbors = neighbors,
+                NeighborCounts = neighborCounts,
+                Checks = checks,
+                Overflow = overflow
+            }.ScheduleParallel(count, 128, dependency);
+        }
 
-                for (int i = 0; i < count; i++)
+        public JobHandle ScheduleSumCounters(NativeArray<int> totals, int count, JobHandle dependency)
+        {
+            return new SumNeighborCountersJob
+            {
+                Checks = checks,
+                NeighborCounts = neighborCounts,
+                Overflow = overflow,
+                Totals = totals,
+                Count = count
+            }.Schedule(dependency);
+        }
+
+        public static int3 CellOf(float3 position, float inverseCellSize) => (int3)math.floor(position * inverseCellSize);
+
+        public static int Hash(int3 cell, int mask)
+        {
+            uint h = (uint)(cell.x * 73856093) ^ (uint)(cell.y * 19349663) ^ (uint)(cell.z * 83492791);
+            return (int)(h & (uint)mask);
+        }
+
+        public void Dispose()
+        {
+            if (bucketStart.IsCreated) bucketStart.Dispose();
+            if (cursor.IsCreated) cursor.Dispose();
+            if (entries.IsCreated) entries.Dispose();
+            if (pointBucket.IsCreated) pointBucket.Dispose();
+            if (neighbors.IsCreated) neighbors.Dispose();
+            if (neighborCounts.IsCreated) neighborCounts.Dispose();
+            if (checks.IsCreated) checks.Dispose();
+            if (overflow.IsCreated) overflow.Dispose();
+        }
+
+        [BurstCompile]
+        private struct GridBuildJob : IJob
+        {
+            [ReadOnly] public NativeArray<float3> Positions;
+            [ReadOnly] public NativeArray<byte> Active;
+            public int Count;
+            public float InverseCellSize;
+            public int Mask;
+            public NativeArray<int> BucketStart;
+            public NativeArray<int> Cursor;
+            public NativeArray<int> Entries;
+            public NativeArray<int> PointBucket;
+
+            public void Execute()
+            {
+                int buckets = Cursor.Length;
+                for (int b = 0; b <= buckets; b++)
+                    BucketStart[b] = 0;
+
+                for (int i = 0; i < Count; i++)
                 {
-                    if (active[i] != 0)
-                        bucketStart[BucketOf(positions[i]) + 1]++;
+                    if (Active[i] == 0)
+                    {
+                        PointBucket[i] = -1;
+                        continue;
+                    }
+
+                    int bucket = Hash(CellOf(Positions[i], InverseCellSize), Mask);
+                    PointBucket[i] = bucket;
+                    BucketStart[bucket + 1]++;
                 }
 
-                for (int b = 1; b <= BucketCount; b++)
-                    bucketStart[b] += bucketStart[b - 1];
+                for (int b = 1; b <= buckets; b++)
+                    BucketStart[b] += BucketStart[b - 1];
 
-                Array.Copy(bucketStart, cursor, BucketCount);
+                for (int b = 0; b < buckets; b++)
+                    Cursor[b] = BucketStart[b];
 
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < Count; i++)
                 {
-                    if (active[i] != 0)
-                        entries[cursor[BucketOf(positions[i])]++] = i;
+                    int bucket = PointBucket[i];
+                    if (bucket < 0)
+                        continue;
+
+                    Entries[Cursor[bucket]] = i;
+                    Cursor[bucket]++;
                 }
-
-                EntryCount = bucketStart[BucketCount];
             }
         }
 
-        public Vector3Int CellOf(Vector3 position)
+        [BurstCompile]
+        private struct CollectNeighborsJob : IJobFor
         {
-            return new Vector3Int(
-                Mathf.FloorToInt(position.x * inverseCellSize),
-                Mathf.FloorToInt(position.y * inverseCellSize),
-                Mathf.FloorToInt(position.z * inverseCellSize));
-        }
+            [ReadOnly] public NativeArray<float3> Positions;
+            [ReadOnly] public NativeArray<float> Radii;
+            [ReadOnly] public NativeArray<int> PointWorm;
+            [ReadOnly] public NativeArray<byte> Active;
+            [ReadOnly] public NativeArray<int> BucketStart;
+            [ReadOnly] public NativeArray<int> Entries;
+            public float InverseCellSize;
+            public int Mask;
+            public float Margin;
 
-        public int BucketOf(Vector3 position) => Hash(CellOf(position));
+            [NativeDisableParallelForRestriction] public NativeArray<int> Neighbors;
+            public NativeArray<int> NeighborCounts;
+            public NativeArray<int> Checks;
+            public NativeArray<int> Overflow;
 
-        public int Hash(Vector3Int cell)
-        {
-            unchecked
+            public void Execute(int i)
             {
-                uint h = (uint)(cell.x * 73856093) ^ (uint)(cell.y * 19349663) ^ (uint)(cell.z * 83492791);
-                return (int)(h & (uint)mask);
-            }
-        }
+                int count = 0;
+                int tested = 0;
+                int dropped = 0;
 
-        public int GatherNeighborBuckets(Vector3Int cell, int[] buckets)
-        {
-            if (++stamp == int.MaxValue)
-            {
-                Array.Clear(stamps, 0, stamps.Length);
-                stamp = 1;
-            }
-
-            int count = 0;
-            for (int x = -1; x <= 1; x++)
-            {
-                for (int y = -1; y <= 1; y++)
+                if (Active[i] != 0)
                 {
+                    float3 position = Positions[i];
+                    float radius = Radii[i] + Margin;
+                    int worm = PointWorm[i];
+                    int3 cell = CellOf(position, InverseCellSize);
+                    FixedList128Bytes<int> visited = default;
+                    int baseIndex = i * NeighborsPerPoint;
+
+                    for (int x = -1; x <= 1; x++)
+                    for (int y = -1; y <= 1; y++)
                     for (int z = -1; z <= 1; z++)
                     {
-                        int bucket = Hash(new Vector3Int(cell.x + x, cell.y + y, cell.z + z));
-                        if (stamps[bucket] == stamp)
+                        int bucket = Hash(cell + new int3(x, y, z), Mask);
+                        if (visited.Contains(bucket))
                             continue;
 
-                        stamps[bucket] = stamp;
-                        if (bucketStart[bucket + 1] > bucketStart[bucket])
-                            buckets[count++] = bucket;
+                        visited.Add(bucket);
+                        int end = BucketStart[bucket + 1];
+                        for (int e = BucketStart[bucket]; e < end; e++)
+                        {
+                            int j = Entries[e];
+                            if (j == i || PointWorm[j] == worm && math.abs(j - i) <= ExcludedNeighbors)
+                                continue;
+
+                            tested++;
+                            float reach = radius + Radii[j];
+                            if (math.lengthsq(Positions[j] - position) >= reach * reach)
+                                continue;
+
+                            if (count == NeighborsPerPoint)
+                            {
+                                dropped++;
+                                continue;
+                            }
+
+                            Neighbors[baseIndex + count] = j;
+                            count++;
+                        }
                     }
                 }
-            }
 
-            return count;
+                NeighborCounts[i] = count;
+                Checks[i] = tested;
+                Overflow[i] = dropped;
+            }
         }
     }
 }

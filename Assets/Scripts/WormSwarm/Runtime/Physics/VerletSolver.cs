@@ -1,36 +1,39 @@
-using Unity.Profiling;
-using UnityEngine;
+using Unity.Collections;
+using Unity.Mathematics;
 
 namespace RUSH.WormSwarm
 {
     public static class VerletSolver
     {
-        private static readonly ProfilerMarker IntegrateMarker = new("WormSwarm.Integrate");
-
-        public static void Integrate(Vector3[] positions, Vector3[] previous, Vector3[] accelerations, byte[] active,
-            int count, float deltaTime, float damping, float maxSpeed)
+        public static void IntegratePoint(ref float3 position, ref float3 previous, float3 acceleration,
+            float deltaTimeSquared, float keep, float maxStep)
         {
-            using (IntegrateMarker.Auto())
+            float3 velocity = (position - previous) * keep;
+            float speedSquared = math.lengthsq(velocity);
+            if (speedSquared > maxStep * maxStep)
+                velocity *= maxStep / math.sqrt(speedSquared);
+
+            previous = position;
+            position += velocity + acceleration * deltaTimeSquared;
+        }
+
+        public static void Integrate(NativeArray<float3> positions, NativeArray<float3> previous, NativeArray<float3> accelerations,
+            NativeArray<byte> active, int count, float deltaTime, float damping, float maxSpeed)
+        {
+            float keep = 1f - damping;
+            float maxStep = maxSpeed * deltaTime;
+            float deltaTimeSquared = deltaTime * deltaTime;
+
+            for (int i = 0; i < count; i++)
             {
-                float keep = 1f - damping;
-                float maxStep = maxSpeed * deltaTime;
-                float maxStepSquared = maxStep * maxStep;
-                float deltaTimeSquared = deltaTime * deltaTime;
+                if (active[i] == 0)
+                    continue;
 
-                for (int i = 0; i < count; i++)
-                {
-                    if (active[i] == 0)
-                        continue;
-
-                    Vector3 position = positions[i];
-                    Vector3 velocity = (position - previous[i]) * keep;
-                    float speedSquared = velocity.sqrMagnitude;
-                    if (speedSquared > maxStepSquared)
-                        velocity *= maxStep / Mathf.Sqrt(speedSquared);
-
-                    previous[i] = position;
-                    positions[i] = position + velocity + accelerations[i] * deltaTimeSquared;
-                }
+                float3 position = positions[i];
+                float3 last = previous[i];
+                IntegratePoint(ref position, ref last, accelerations[i], deltaTimeSquared, keep, maxStep);
+                positions[i] = position;
+                previous[i] = last;
             }
         }
     }

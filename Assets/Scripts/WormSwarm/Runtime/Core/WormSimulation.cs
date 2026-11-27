@@ -1,29 +1,32 @@
 using System;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using Unity.Profiling;
 using UnityEngine;
 
 namespace RUSH.WormSwarm
 {
-    public sealed class WormSimulation
+    public sealed class WormSimulation : IDisposable
     {
         public const int MaxObstacles = 4;
 
-        private const float SteeringResponse = 6f;
-        private const float AirControl = 0.25f;
-        private const float IdleActivity = 0.3f;
-        private const float UnstickLift = 8f;
         private const float MaxBendAngle = 70f;
+        private const int WormBatch = 8;
+        private const int PointBatch = 256;
 
         private static readonly ProfilerMarker StepMarker = new("WormSwarm.Step");
-        private static readonly ProfilerMarker ForcesMarker = new("WormSwarm.Forces");
-        private static readonly ProfilerMarker ConstraintsMarker = new("WormSwarm.Constraints");
+        private static readonly ProfilerMarker JobsMarker = new("WormSwarm.Jobs");
         private static readonly ProfilerMarker EnvironmentMarker = new("WormSwarm.Environment");
-        private static readonly ProfilerMarker FrictionMarker = new("WormSwarm.Friction");
 
-        private readonly Vector3[] accelerations;
-        private readonly PointCollisionSolver pointCollisions;
-        private readonly CapsuleObstacle[] obstacles = new CapsuleObstacle[MaxObstacles];
+        private NativeArray<float3> accelerations;
+        private NativeArray<float3> corrections;
+        private NativeArray<int> resolvedCounts;
+        private NativeArray<int> totals;
+        private NativeArray<WormJobData> wormJobs;
+        private NativeArray<CapsuleData> obstacles;
         private float time;
+        private bool disposed;
 
         public WormSimulation(WormSwarmSettings settings) : this(settings, settings.wormCount, settings.pointsPerWorm)
         {
@@ -40,17 +43,25 @@ namespace RUSH.WormSwarm
             PointCount = WormCount * PointsPerWorm;
 
             Worms = new WormData[WormCount];
-            Positions = new Vector3[PointCount];
-            Previous = new Vector3[PointCount];
-            Radii = new float[PointCount];
-            InverseMass = new float[PointCount];
-            PointWorm = new int[PointCount];
-            PointActive = new byte[PointCount];
-            Grounded = new byte[PointCount];
-            ContactNormals = new Vector3[PointCount];
-            accelerations = new Vector3[PointCount];
-            Grid = new SpatialHashGrid(PointCount, settings.GridBucketsPowerOfTwo, settings.gridCellSize);
-            pointCollisions = new PointCollisionSolver(PointCount);
+            Positions = new NativeArray<Vector3>(PointCount, Allocator.Persistent);
+            Previous = new NativeArray<Vector3>(PointCount, Allocator.Persistent);
+            ContactNormals = new NativeArray<Vector3>(PointCount, Allocator.Persistent);
+            Radii = new NativeArray<float>(PointCount, Allocator.Persistent);
+            InverseMass = new NativeArray<float>(PointCount, Allocator.Persistent);
+            PointWorm = new NativeArray<int>(PointCount, Allocator.Persistent);
+            PointActive = new NativeArray<byte>(PointCount, Allocator.Persistent);
+            Grounded = new NativeArray<byte>(PointCount, Allocator.Persistent);
+            Points = Positions.Reinterpret<float3>();
+            PreviousPoints = Previous.Reinterpret<float3>();
+            Normals = ContactNormals.Reinterpret<float3>();
+
+            accelerations = new NativeArray<float3>(PointCount, Allocator.Persistent);
+            corrections = new NativeArray<float3>(PointCount, Allocator.Persistent);
+            resolvedCounts = new NativeArray<int>(PointCount, Allocator.Persistent);
+            totals = new NativeArray<int>(CounterSlot.Count, Allocator.Persistent);
+            wormJobs = new NativeArray<WormJobData>(WormCount, Allocator.Persistent);
+            obstacles = new NativeArray<CapsuleData>(MaxObstacles, Allocator.Persistent);
+            Grid = new SpatialHashGrid(PointCount, settings.GridBucketsPowerOfTwo);
         }
 
         public WormSwarmSettings Settings { get; }
@@ -61,19 +72,22 @@ namespace RUSH.WormSwarm
         public float Time => time;
 
         public WormData[] Worms { get; }
-        public Vector3[] Positions { get; }
-        public Vector3[] Previous { get; }
-        public float[] Radii { get; }
-        public float[] InverseMass { get; }
-        public int[] PointWorm { get; }
-        public byte[] PointActive { get; }
-        public byte[] Grounded { get; }
-        public Vector3[] ContactNormals { get; }
+        public NativeArray<Vector3> Positions;
+        public NativeArray<Vector3> Previous;
+        public NativeArray<Vector3> ContactNormals;
+        public NativeArray<float> Radii;
+        public NativeArray<float> InverseMass;
+        public NativeArray<int> PointWorm;
+        public NativeArray<byte> PointActive;
+        public NativeArray<byte> Grounded;
+        public NativeArray<float3> Points;
+        public NativeArray<float3> PreviousPoints;
+        public NativeArray<float3> Normals;
 
         public SpatialHashGrid Grid { get; }
         public bool WormCollisionsEnabled { get; set; } = true;
-        public int CollisionPairs => pointCollisions.PairCount;
-        public int CollisionPairOverflow => pointCollisions.Overflow;
+        public int CollisionPairs { get; private set; }
+        public int CollisionPairOverflow { get; private set; }
         public IEnvironmentCollider Environment { get; set; }
         public IEnvironmentCollider SecondaryEnvironment { get; set; }
         public int ObstacleCount { get; private set; }
@@ -117,8 +131,7 @@ namespace RUSH.WormSwarm
                     Health = s.healthPerWorm,
                     SpeedMultiplier = 1f,
                     FormationOffset = RandomOffset(random, s.formationSpread),
-                    ProgressAnchor = head,
-                    FrameNormal = Vector3.up
+                    ProgressAnchor = head
                 };
 
                 for (int k = 0; k < PointsPerWorm; k++)
@@ -149,15 +162,35 @@ namespace RUSH.WormSwarm
                 Stats.ResolvedCollisions = 0;
                 Stats.EnvironmentQueries = 0;
                 Stats.SdfPoints = 0;
+                CollisionPairs = 0;
+                CollisionPairOverflow = 0;
+
+                PrepareWormJobs();
+                new ResetCountersJob { Resolved = resolvedCounts, Totals = totals }.Run();
 
                 for (int s = 0; s < substeps; s++)
                     Substep(substep);
+
+                new SumResolvedJob { Resolved = resolvedCounts, Totals = totals }.Run();
+                Stats.ResolvedCollisions = totals[CounterSlot.Resolved];
+                Stats.CollisionChecks = totals[CounterSlot.Checks];
+                Stats.SdfPoints += totals[CounterSlot.Clean];
+                CollisionPairs = totals[CounterSlot.Pairs];
+                CollisionPairOverflow = totals[CounterSlot.Overflow];
             }
         }
 
         public void SetObstacle(int index, Vector3 start, Vector3 end, float radius)
         {
-            obstacles[index] = new CapsuleObstacle(start, end, radius);
+            float3 segment = end - start;
+            float lengthSquared = math.lengthsq(segment);
+            obstacles[index] = new CapsuleData
+            {
+                Start = start,
+                Segment = segment,
+                InverseLengthSquared = lengthSquared > 1e-8f ? 1f / lengthSquared : 0f,
+                Radius = radius
+            };
             ObstacleCount = Mathf.Max(ObstacleCount, index + 1);
         }
 
@@ -168,10 +201,7 @@ namespace RUSH.WormSwarm
 
         public void MarkContact(int point, Vector3 normal)
         {
-            if (Grounded[point] == 0 || normal.y > ContactNormals[point].y)
-                ContactNormals[point] = normal;
-
-            Grounded[point] = 1;
+            SimulationMath.MarkContact(Grounded, Normals, point, normal);
         }
 
         public bool Kill(int worm)
@@ -191,15 +221,6 @@ namespace RUSH.WormSwarm
 
         public Vector3 HeadPosition(int worm) => Positions[Worms[worm].FirstPoint];
 
-        public Vector3 Tangent(int point)
-        {
-            WormData worm = Worms[PointWorm[point]];
-            int k = point - worm.FirstPoint;
-            Vector3 direction = k == 0 ? Positions[point] - Positions[point + 1] : Positions[point - 1] - Positions[point];
-            float length = direction.magnitude;
-            return length > 1e-6f ? direction / length : Vector3.forward;
-        }
-
         public static float Taper(int index, int count, float headTaper, float tailTaper)
         {
             float t = count > 1 ? index / (count - 1f) : 0f;
@@ -209,176 +230,185 @@ namespace RUSH.WormSwarm
             return Mathf.Lerp(1f, tailTaper, Mathf.SmoothStep(0f, 1f, (t - 0.2f) / 0.8f));
         }
 
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+
+            disposed = true;
+            Positions.Dispose();
+            Previous.Dispose();
+            ContactNormals.Dispose();
+            Radii.Dispose();
+            InverseMass.Dispose();
+            PointWorm.Dispose();
+            PointActive.Dispose();
+            Grounded.Dispose();
+            accelerations.Dispose();
+            corrections.Dispose();
+            resolvedCounts.Dispose();
+            totals.Dispose();
+            wormJobs.Dispose();
+            obstacles.Dispose();
+            Grid.Dispose();
+        }
+
+        private void PrepareWormJobs()
+        {
+            float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
+            for (int w = 0; w < WormCount; w++)
+            {
+                WormData worm = Worms[w];
+                wormJobs[w] = new WormJobData
+                {
+                    FirstPoint = worm.FirstPoint,
+                    PointCount = worm.PointCount,
+                    SegmentLength = worm.SegmentLength,
+                    BendRestLength = worm.SegmentLength * bendRest,
+                    Speed = worm.Speed * worm.SpeedMultiplier,
+                    WiggleFrequency = worm.WiggleFrequency,
+                    Phase = worm.Phase,
+                    UnstickTimer = worm.UnstickTimer,
+                    Target = worm.Target,
+                    UnstickDirection = worm.UnstickDirection,
+                    Alive = worm.Alive ? (byte)1 : (byte)0,
+                    HasTarget = worm.HasTarget ? (byte)1 : (byte)0
+                };
+            }
+        }
+
+        private StepConstants BuildConstants(float deltaTime)
+        {
+            WormSwarmSettings s = Settings;
+            return new StepConstants
+            {
+                Gravity = s.gravity,
+                Up = Up,
+                DeltaTime = deltaTime,
+                InverseDeltaTime = 1f / deltaTime,
+                Time = time,
+                Keep = Mathf.Exp(-s.damping * deltaTime),
+                MaxStep = s.maxPointSpeed * deltaTime,
+                Acceleration = s.acceleration,
+                WiggleAmplitude = s.wiggleAmplitude,
+                WavePhasePerPoint = s.wavePhasePerPoint,
+                FrictionAlong = s.frictionAlong,
+                BodyPush = s.bodyPush,
+                KeepAlong = Mathf.Exp(-s.frictionAlong * deltaTime),
+                KeepLateral = Mathf.Exp(-s.frictionLateral * deltaTime),
+                BendingStiffness = s.bendingStiffness,
+                CollisionStiffness = s.collisionStiffness
+            };
+        }
+
         private void Substep(float deltaTime)
         {
-            ComputeAccelerations(deltaTime);
-            Array.Clear(Grounded, 0, PointCount);
+            StepConstants constants = BuildConstants(deltaTime);
+            SdfCollisionSolver sdf = Environment as SdfCollisionSolver;
+            JobHandle handle;
 
-            float damping = 1f - Mathf.Exp(-Settings.damping * deltaTime);
-            VerletSolver.Integrate(Positions, Previous, accelerations, PointActive, PointCount, deltaTime, damping, Settings.maxPointSpeed);
-
-            if (WormCollisionsEnabled)
+            using (JobsMarker.Auto())
             {
-                Grid.CellSize = Settings.gridCellSize;
-                Grid.Build(Positions, PointActive, PointCount);
-                pointCollisions.CollectPairs(this, Grid, Settings.PairMargin);
-            }
+                handle = new ForcesJob
+                {
+                    Worms = wormJobs,
+                    Positions = Points,
+                    Previous = PreviousPoints,
+                    ContactNormals = Normals,
+                    Grounded = Grounded,
+                    Accelerations = accelerations,
+                    Constants = constants
+                }.ScheduleParallel(WormCount, WormBatch, default);
 
-            using (ConstraintsMarker.Auto())
-            {
-                float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
+                handle = new IntegrateJob
+                {
+                    Positions = Points,
+                    Previous = PreviousPoints,
+                    Accelerations = accelerations,
+                    Active = PointActive,
+                    Grounded = Grounded,
+                    Constants = constants
+                }.ScheduleParallel(PointCount, PointBatch, handle);
+
+                if (WormCollisionsEnabled)
+                {
+                    handle = Grid.ScheduleBuild(Points, PointActive, PointCount, Settings.gridCellSize, handle);
+                    handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointActive, PointCount, Settings.gridCellSize, Settings.PairMargin, handle);
+                    handle = Grid.ScheduleSumCounters(totals, PointCount, handle);
+                }
+
                 for (int iteration = 0; iteration < Settings.solverIterations; iteration++)
                 {
-                    for (int w = 0; w < WormCount; w++)
+                    handle = new ConstraintJob
                     {
-                        ref WormData worm = ref Worms[w];
-                        if (!worm.Alive)
-                            continue;
-
-                        ConstraintSolver.SolveWorm(Positions, InverseMass, worm.FirstPoint, worm.PointCount,
-                            worm.SegmentLength, worm.SegmentLength * bendRest, Settings.bendingStiffness);
-                    }
+                        Worms = wormJobs,
+                        InverseMass = InverseMass,
+                        Positions = Points,
+                        BendingStiffness = constants.BendingStiffness
+                    }.ScheduleParallel(WormCount, WormBatch, handle);
 
                     if (WormCollisionsEnabled)
-                        pointCollisions.Solve(this, Settings.collisionStiffness);
+                    {
+                        handle = new CollisionGatherJob
+                        {
+                            Positions = Points,
+                            Radii = Radii,
+                            InverseMass = InverseMass,
+                            Active = PointActive,
+                            Neighbors = Grid.Neighbors,
+                            NeighborCounts = Grid.NeighborCounts,
+                            Corrections = corrections,
+                            Grounded = Grounded,
+                            ContactNormals = Normals,
+                            Resolved = resolvedCounts,
+                            Stiffness = constants.CollisionStiffness
+                        }.ScheduleParallel(PointCount, PointBatch, handle);
+                    }
 
-                    SolveObstacles();
+                    handle = new ApplyCorrectionsJob
+                    {
+                        Positions = Points,
+                        Corrections = corrections,
+                        Radii = Radii,
+                        Active = PointActive,
+                        Obstacles = obstacles,
+                        Grounded = Grounded,
+                        ContactNormals = Normals,
+                        ObstacleCount = ObstacleCount,
+                        UseCorrections = WormCollisionsEnabled
+                    }.ScheduleParallel(PointCount, PointBatch, handle);
                 }
+
+                if (sdf != null)
+                    handle = sdf.Schedule(this, totals, handle);
+
+                handle.Complete();
             }
 
             using (EnvironmentMarker.Auto())
             {
-                Environment?.Resolve(this, deltaTime);
+                if (sdf != null)
+                    sdf.ResolveFallback(this, totals);
+                else
+                    Environment?.Resolve(this, deltaTime);
+
                 SecondaryEnvironment?.Resolve(this, deltaTime);
             }
 
-            ApplyFriction(deltaTime);
+            new FrictionJob
+            {
+                Positions = Points,
+                Active = PointActive,
+                Grounded = Grounded,
+                ContactNormals = Normals,
+                PointWorm = PointWorm,
+                Worms = wormJobs,
+                Previous = PreviousPoints,
+                KeepAlong = constants.KeepAlong,
+                KeepLateral = constants.KeepLateral
+            }.ScheduleParallel(PointCount, PointBatch, default).Complete();
+
             time += deltaTime;
-        }
-
-        private void ComputeAccelerations(float deltaTime)
-        {
-            using (ForcesMarker.Auto())
-            {
-                WormSwarmSettings s = Settings;
-                Vector3 gravity = s.gravity;
-                Vector3 up = Up;
-                float inverseDelta = 1f / deltaTime;
-                float wave = Mathf.PI * 2f;
-
-                for (int w = 0; w < WormCount; w++)
-                {
-                    ref WormData worm = ref Worms[w];
-                    if (!worm.Alive)
-                        continue;
-
-                    int first = worm.FirstPoint;
-                    int count = worm.PointCount;
-                    Vector3 head = Positions[first];
-                    Vector3 headTangent = Normalized(head - Positions[first + 1], Vector3.forward);
-                    bool headGrounded = Grounded[first] != 0 || Grounded[first + 1] != 0;
-                    float control = headGrounded ? 1f : AirControl;
-                    float activity = worm.HasTarget || worm.UnstickTimer > 0f ? 1f : IdleActivity;
-
-                    Vector3 steering = Vector3.zero;
-                    if (worm.UnstickTimer > 0f || worm.HasTarget)
-                    {
-                        Vector3 surface = headGrounded ? ContactNormals[Grounded[first] != 0 ? first : first + 1] : up;
-                        Vector3 desired = worm.UnstickTimer > 0f ? worm.UnstickDirection : Planar(worm.Target - head, up);
-                        desired = Normalized(Planar(Normalized(desired, Planar(headTangent, up)), surface), Planar(headTangent, up));
-                        Vector3 velocity = (head - Previous[first]) * inverseDelta;
-                        Vector3 planarVelocity = Planar(velocity, surface);
-                        Vector3 desiredVelocity = desired * (worm.Speed * worm.SpeedMultiplier);
-                        steering = Vector3.ClampMagnitude((desiredVelocity - planarVelocity) * SteeringResponse, s.acceleration) * control;
-                    }
-
-                    float omega = wave * worm.WiggleFrequency;
-                    float push = s.frictionAlong * worm.Speed * worm.SpeedMultiplier * s.bodyPush * activity;
-                    for (int k = 0; k < count; k++)
-                    {
-                        int i = first + k;
-                        Vector3 tangent = k == 0 ? headTangent : Normalized(Positions[i - 1] - Positions[i], headTangent);
-                        Vector3 lateral = Vector3.Cross(up, tangent);
-                        float lateralLength = lateral.magnitude;
-                        Vector3 acceleration = gravity;
-
-                        if (lateralLength > 1e-4f)
-                        {
-                            float envelope = 0.35f + 0.65f * Mathf.Sin(Mathf.PI * (k + 0.5f) / count);
-                            float phase = omega * time + worm.Phase - k * s.wavePhasePerPoint;
-                            acceleration += lateral * (s.wiggleAmplitude * activity * envelope * Mathf.Sin(phase) / lateralLength);
-                        }
-
-                        if (Grounded[i] != 0)
-                            acceleration += tangent * push;
-
-                        accelerations[i] = acceleration;
-                    }
-
-                    accelerations[first] += steering;
-                    if (worm.UnstickTimer > 0f)
-                        accelerations[first] += up * UnstickLift;
-                }
-            }
-        }
-
-        private void SolveObstacles()
-        {
-            for (int o = 0; o < ObstacleCount; o++)
-            {
-                CapsuleObstacle obstacle = obstacles[o];
-                for (int i = 0; i < PointCount; i++)
-                {
-                    if (PointActive[i] == 0)
-                        continue;
-
-                    Vector3 position = Positions[i];
-                    Vector3 closest = obstacle.ClosestPoint(position);
-                    Vector3 offset = position - closest;
-                    float minimum = obstacle.Radius + Radii[i];
-                    float distanceSquared = offset.sqrMagnitude;
-                    if (distanceSquared >= minimum * minimum)
-                        continue;
-
-                    float distance = Mathf.Sqrt(distanceSquared);
-                    Vector3 normal = distance > 1e-5f ? offset / distance : Vector3.up;
-                    Positions[i] = closest + normal * minimum;
-                    MarkContact(i, normal);
-                }
-            }
-        }
-
-        private void ApplyFriction(float deltaTime)
-        {
-            using (FrictionMarker.Auto())
-            {
-                float keepAlong = Mathf.Exp(-Settings.frictionAlong * deltaTime);
-                float keepLateral = Mathf.Exp(-Settings.frictionLateral * deltaTime);
-
-                for (int i = 0; i < PointCount; i++)
-                {
-                    if (PointActive[i] == 0 || Grounded[i] == 0)
-                        continue;
-
-                    Vector3 normal = ContactNormals[i];
-                    Vector3 velocity = Positions[i] - Previous[i];
-                    float normalSpeed = Vector3.Dot(velocity, normal);
-                    Vector3 tangential = velocity - normal * normalSpeed;
-                    Vector3 bodyDirection = Tangent(i);
-                    Vector3 along = bodyDirection * Vector3.Dot(tangential, bodyDirection);
-                    Vector3 lateral = tangential - along;
-                    Vector3 filtered = along * keepAlong + lateral * keepLateral + normal * Mathf.Max(0f, normalSpeed);
-                    Previous[i] = Positions[i] - filtered;
-                }
-            }
-        }
-
-        private static Vector3 Planar(Vector3 vector, Vector3 up) => vector - up * Vector3.Dot(vector, up);
-
-        private static Vector3 Normalized(Vector3 vector, Vector3 fallback)
-        {
-            float length = vector.magnitude;
-            return length > 1e-6f ? vector / length : fallback;
         }
 
         private static Vector3 RandomOffset(System.Random random, float radius)
@@ -397,30 +427,6 @@ namespace RUSH.WormSwarm
         private static float Range(System.Random random, float min, float max)
         {
             return min + (float)random.NextDouble() * (max - min);
-        }
-
-        private readonly struct CapsuleObstacle
-        {
-            private readonly Vector3 start;
-            private readonly Vector3 segment;
-            private readonly float inverseLengthSquared;
-
-            public CapsuleObstacle(Vector3 start, Vector3 end, float radius)
-            {
-                this.start = start;
-                segment = end - start;
-                float lengthSquared = segment.sqrMagnitude;
-                inverseLengthSquared = lengthSquared > 1e-8f ? 1f / lengthSquared : 0f;
-                Radius = radius;
-            }
-
-            public float Radius { get; }
-
-            public Vector3 ClosestPoint(Vector3 point)
-            {
-                float t = Mathf.Clamp01(Vector3.Dot(point - start, segment) * inverseLengthSquared);
-                return start + segment * t;
-            }
         }
     }
 }

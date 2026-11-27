@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace RUSH.WormSwarm.Tests
@@ -7,65 +9,102 @@ namespace RUSH.WormSwarm.Tests
     public class WormCollisionTests
     {
         [Test]
-        public void NeighborQuery_FindsEveryCloseOverlappingPairExactlyOnce()
+        public void Neighbors_ContainEveryOverlappingPairOnceForEachPoint()
         {
             const int count = 1500;
             const float radius = 0.08f;
             System.Random random = new(11);
-            Vector3[] positions = new Vector3[count];
-            byte[] active = new byte[count];
+            NativeArray<float3> positions = new(count, Allocator.TempJob);
+            NativeArray<float> radii = new(count, Allocator.TempJob);
+            NativeArray<int> pointWorm = new(count, Allocator.TempJob);
+            NativeArray<byte> active = new(count, Allocator.TempJob);
+            SpatialHashGrid grid = new(count, 256);
+            try
+            {
             for (int i = 0; i < count; i++)
             {
-                positions[i] = new Vector3((float)random.NextDouble() * 4f - 2f, (float)random.NextDouble(), (float)random.NextDouble() * 4f - 2f);
+                positions[i] = new float3((float)random.NextDouble() * 4f - 2f, (float)random.NextDouble(), (float)random.NextDouble() * 4f - 2f);
+                radii[i] = radius;
+                pointWorm[i] = i;
                 active[i] = 1;
             }
 
-            SpatialHashGrid grid = new(count, 256, radius * 2f);
-            grid.Build(positions, active, count);
+            float cellSize = radius * 2f;
+            grid.ScheduleNeighbors(positions, radii, pointWorm, active, count, cellSize, 0f,
+                grid.ScheduleBuild(positions, active, count, cellSize, default)).Complete();
+
             Assert.AreEqual(count, grid.EntryCount);
 
             HashSet<long> expected = new();
             for (int i = 0; i < count; i++)
             {
-                for (int j = i + 1; j < count; j++)
+                for (int j = 0; j < count; j++)
                 {
-                    if ((positions[i] - positions[j]).sqrMagnitude < (2f * radius) * (2f * radius))
+                    if (i != j && math.distancesq(positions[i], positions[j]) < 4f * radius * radius)
                         expected.Add((long)i * count + j);
                 }
             }
 
             HashSet<long> found = new();
-            int[] buckets = new int[SpatialHashGrid.NeighborCells];
             for (int i = 0; i < count; i++)
             {
-                int bucketCount = grid.GatherNeighborBuckets(grid.CellOf(positions[i]), buckets);
-                for (int b = 0; b < bucketCount; b++)
+                for (int n = 0; n < grid.NeighborCounts[i]; n++)
                 {
-                    for (int e = grid.BucketStart[buckets[b]]; e < grid.BucketStart[buckets[b] + 1]; e++)
-                    {
-                        int j = grid.Entries[e];
-                        if (j <= i || (positions[i] - positions[j]).sqrMagnitude >= (2f * radius) * (2f * radius))
-                            continue;
-
-                        Assert.IsTrue(found.Add((long)i * count + j), $"Pair {i}-{j} visited twice.");
-                    }
+                    int j = grid.Neighbors[i * SpatialHashGrid.NeighborsPerPoint + n];
+                    Assert.IsTrue(found.Add((long)i * count + j), $"Neighbor {j} listed twice for point {i}.");
                 }
             }
 
             Assert.Greater(expected.Count, 0);
             CollectionAssert.AreEquivalent(expected, found);
+            }
+            finally
+            {
+                grid.Dispose();
+                positions.Dispose();
+                radii.Dispose();
+                pointWorm.Dispose();
+                active.Dispose();
+            }
         }
 
         [Test]
         public void Build_SkipsInactivePoints()
         {
-            Vector3[] positions = { Vector3.zero, Vector3.one, Vector3.one * 2f };
-            byte[] active = { 1, 0, 1 };
-            SpatialHashGrid grid = new(3, 64, 0.5f);
+            using NativeArray<float3> positions = new(new[] { float3.zero, new float3(1f), new float3(2f) }, Allocator.TempJob);
+            using NativeArray<byte> active = new(new byte[] { 1, 0, 1 }, Allocator.TempJob);
+            using SpatialHashGrid grid = new(3, 64);
 
-            grid.Build(positions, active, 3);
+            grid.ScheduleBuild(positions, active, 3, 0.5f, default).Complete();
 
             Assert.AreEqual(2, grid.EntryCount);
+        }
+
+        [Test]
+        public void Neighbors_ExcludeAdjacentPointsOfTheSameWorm()
+        {
+            WormSwarmSettings settings = ScriptableObject.CreateInstance<WormSwarmSettings>();
+            try
+            {
+                using WormSimulation simulation = new(settings, 1, 8);
+                simulation.Spawn(Vector3.zero, 0f, 1);
+                simulation.Grid.ScheduleNeighbors(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointActive,
+                    simulation.PointCount, settings.gridCellSize, settings.PairMargin,
+                    simulation.Grid.ScheduleBuild(simulation.Points, simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
+
+                for (int i = 0; i < simulation.PointCount; i++)
+                {
+                    for (int n = 0; n < simulation.Grid.NeighborCounts[i]; n++)
+                    {
+                        int j = simulation.Grid.Neighbors[i * SpatialHashGrid.NeighborsPerPoint + n];
+                        Assert.Greater(Mathf.Abs(i - j), SpatialHashGrid.ExcludedNeighbors);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]
@@ -74,7 +113,7 @@ namespace RUSH.WormSwarm.Tests
             WormSwarmSettings settings = ScriptableObject.CreateInstance<WormSwarmSettings>();
             try
             {
-                WormSimulation simulation = new(settings, 2, 8) { Environment = new GroundPlaneCollider(0f) };
+                using WormSimulation simulation = new(settings, 2, 8) { Environment = new GroundPlaneCollider(0f) };
                 simulation.Spawn(Vector3.zero, 0f, 1);
                 WormData second = simulation.Worms[1];
                 for (int k = 0; k < 8; k++)
