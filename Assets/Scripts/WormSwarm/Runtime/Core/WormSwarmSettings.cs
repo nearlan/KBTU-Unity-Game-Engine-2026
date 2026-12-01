@@ -87,8 +87,12 @@ namespace RUSH.WormSwarm
         [Min(0f)] public float leapMinDistance = 1.2f;
         [Tooltip("Worms farther than this from the target do not leap.")]
         [Min(0f)] public float leapMaxDistance = 3.5f;
-        [Tooltip("Average travel speed of a leap, in m/s. It sets the flight time.")]
-        [Min(0.1f)] public float leapSpeed = 6f;
+        [Tooltip("Height of the leap arc above the straight line from the worm to its aim, in metres.")]
+        [Min(0.05f)] public float leapArcHeight = 0.7f;
+        [Tooltip("Seconds a worm rears its front up before it springs.")]
+        [Range(0f, 0.5f)] public float leapWindup = 0.15f;
+        [Tooltip("Strength of the writhing while a worm is in the air, in m/s^2.")]
+        [Min(0f)] public float leapWiggle = 35f;
         [Tooltip("Seconds a worm waits before it can leap again.")]
         [Min(0f)] public float leapCooldown = 2.5f;
         [Tooltip("Upper limit of leaps the whole colony starts per second.")]

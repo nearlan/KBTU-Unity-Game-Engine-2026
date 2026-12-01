@@ -288,21 +288,44 @@ namespace RUSH.WormSwarm
             Grid.Dispose();
         }
 
-        public bool IsLeaping(int worm) => Worms[worm].LeapTimer > 0f;
+        public bool IsLeaping(int worm) => Worms[worm].LeapTimer > 0f || Worms[worm].LeapWindup > 0f;
 
-        public void Launch(int worm, Vector3 velocity, float flightTime)
+        public Vector3 BodyCenter(int worm)
+        {
+            WormData data = Worms[worm];
+            Vector3 sum = Vector3.zero;
+            for (int i = data.FirstPoint; i < data.FirstPoint + data.PointCount; i++)
+                sum += Positions[i];
+            return sum / Mathf.Max(1, data.PointCount);
+        }
+
+        public void Launch(int worm, Vector3 velocity, float flightTime, float windup = 0f)
         {
             ref WormData data = ref Worms[worm];
             if (!data.Alive)
                 return;
 
-            float substep = Settings.fixedTimestep / Mathf.Max(1, Settings.substeps);
-            Vector3 displacement = velocity * (substep * Mathf.Max(1f, data.LodScale));
+            data.LeapVelocity = velocity;
+            data.LeapFlight = Mathf.Max(0f, flightTime);
+            if (windup > 0f)
+            {
+                data.LeapWindup = windup;
+                return;
+            }
+
+            Release(ref data);
+        }
+
+        private void Release(ref WormData data)
+        {
+            float substep = Settings.fixedTimestep / Mathf.Max(1, Settings.substeps) * Mathf.Max(1f, data.LodScale);
+            Vector3 displacement = data.LeapVelocity * substep;
             for (int i = data.FirstPoint; i < data.FirstPoint + data.PointCount; i++)
                 Previous[i] = Positions[i] - displacement;
 
-            data.LeapTimer = Mathf.Max(0f, flightTime);
+            data.LeapTimer = data.LeapFlight;
             data.LeapElapsed = 0f;
+            data.LeapWindup = 0f;
         }
 
         private void PrepareWormJobs(float deltaTime)
@@ -345,7 +368,13 @@ namespace RUSH.WormSwarm
                 ref WormData worm = ref Worms[w];
                 float scale = 0f;
                 float ratio = 1f;
-                if (worm.LeapTimer > 0f)
+                if (worm.LeapWindup > 0f)
+                {
+                    worm.LeapWindup -= deltaTime;
+                    if (worm.LeapWindup <= 0f && worm.Alive)
+                        Release(ref worm);
+                }
+                else if (worm.LeapTimer > 0f)
                 {
                     worm.LeapTimer -= deltaTime;
                     worm.LeapElapsed += deltaTime;
@@ -395,6 +424,7 @@ namespace RUSH.WormSwarm
                     HasTarget = worm.HasTarget ? (byte)1 : (byte)0,
                     Leaping = worm.LeapTimer > 0f ? (byte)1 : (byte)0,
                     Launching = worm.LeapTimer > 0f && worm.LeapElapsed < LaunchWindow ? (byte)1 : (byte)0,
+                    Winding = worm.LeapWindup > 0f ? (byte)1 : (byte)0,
                     Rear = worm.RearWeight
                 };
             }
@@ -435,7 +465,8 @@ namespace RUSH.WormSwarm
                 RearInterval = s.rearInterval,
                 RearDuration = s.rearDuration,
                 RearLift = s.rearLift,
-                RearLength = s.rearLength
+                RearLength = s.rearLength,
+                LeapWiggle = s.leapWiggle
             };
         }
 

@@ -284,11 +284,13 @@ namespace RUSH.WormSwarm
             return Vector3.Lerp(bottom, top, height) + radial * (EngulfRadius + WrapClearance);
         }
 
-        public static bool TryLeapVelocity(Vector3 from, Vector3 to, Vector3 gravity, float damping, float speed, float maxSpeed,
+        public static bool TryLeapVelocity(Vector3 from, Vector3 to, Vector3 gravity, float damping, float arcHeight, float maxSpeed,
             out Vector3 velocity, out float flightTime)
         {
             Vector3 offset = to - from;
-            flightTime = Mathf.Clamp(offset.magnitude / Mathf.Max(0.1f, speed), LeapMinFlightTime, LeapMaxFlightTime);
+            float g = gravity.magnitude;
+            flightTime = g > 1e-3f ? Mathf.Sqrt(8f * Mathf.Max(0.01f, arcHeight) / g) : LeapMinFlightTime;
+            flightTime = Mathf.Clamp(flightTime, LeapMinFlightTime, LeapMaxFlightTime);
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 float decay = damping * flightTime;
@@ -359,17 +361,18 @@ namespace RUSH.WormSwarm
                 if (distanceSquared < minSquared || distanceSquared > maxSquared)
                     continue;
 
-                if (!TryLeapVelocity(head, aim, settings.gravity, settings.damping, settings.leapSpeed, maxSpeed, out _, out float time))
+                Vector3 center = simulation.BodyCenter(w);
+                if (!TryLeapVelocity(center, aim, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed, out _, out float time))
                     continue;
 
-                Vector3 led = aim + lead * (time * settings.leapLead);
-                if (!TryLeapVelocity(head, led, settings.gravity, settings.damping, settings.leapSpeed, maxSpeed, out Vector3 velocity, out time))
+                Vector3 led = aim + lead * ((time + settings.leapWindup) * settings.leapLead);
+                if (!TryLeapVelocity(center, led, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed, out Vector3 velocity, out time))
                     continue;
 
                 if (IsLeapBlocked(head + up * LeapLaunchOffset, led))
                     continue;
 
-                simulation.Launch(w, velocity, time);
+                simulation.Launch(w, velocity, time, settings.leapWindup);
                 worms[w].LeapCooldown = settings.leapCooldown * Mathf.Lerp(0.7f, 1.3f, (float)random.NextDouble());
                 leapBudget -= 1f;
                 Leaps++;

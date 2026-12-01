@@ -24,6 +24,7 @@ namespace RUSH.WormSwarm
         public byte HasTarget;
         public byte Leaping;
         public byte Launching;
+        public byte Winding;
     }
 
     public struct CapsuleData
@@ -57,6 +58,10 @@ namespace RUSH.WormSwarm
         public const float ClimbThreshold = 0.15f;
         public const float SteepNormalY = 0.7f;
         public const float PileAdhesionScale = 0.5f;
+        public const float LeapWindupLift = 20f;
+        public const float LeapWiggleFrequencyScale = 1.8f;
+        public const float LeapAlignStiffness = 150f;
+        public const float LeapAlignDamping = 3f;
 
         public float3 Gravity;
         public float3 Up;
@@ -82,6 +87,7 @@ namespace RUSH.WormSwarm
         public float RearDuration;
         public float RearLift;
         public float RearLength;
+        public float LeapWiggle;
     }
 
     public static class SimulationMath
@@ -145,16 +151,15 @@ namespace RUSH.WormSwarm
             StepConstants c = Constants;
             int first = worm.FirstPoint;
             int count = worm.PointCount;
-            if (worm.Leaping != 0)
-            {
-                for (int k = 0; k < count; k++)
-                    Accelerations[first + k] = c.Gravity;
-                return;
-            }
-
             float3 up = c.Up;
             float3 head = Positions[first];
             float3 headTangent = SimulationMath.Normalized(head - Positions[first + 1], new float3(0f, 0f, 1f));
+            if (worm.Leaping != 0)
+            {
+                Fly(worm, c, headTangent);
+                return;
+            }
+
             bool headGrounded = Grounded[first] != 0 || Grounded[first + 1] != 0;
             bool unsticking = worm.UnstickTimer > 0f;
             float control = headGrounded ? 1f : StepConstants.AirControl;
@@ -162,7 +167,8 @@ namespace RUSH.WormSwarm
 
             float3 steering = float3.zero;
             float3 headMotion = headTangent;
-            if (unsticking || worm.HasTarget != 0)
+            bool winding = worm.Winding != 0;
+            if (!winding && (unsticking || worm.HasTarget != 0))
             {
                 int contact = Grounded[first] != 0 ? first : first + 1;
                 float3 surface = headGrounded ? ContactNormals[contact] : up;
@@ -198,7 +204,8 @@ namespace RUSH.WormSwarm
 
             float omega = 2f * math.PI * worm.WiggleFrequency;
             float push = c.FrictionAlong * worm.Speed * c.BodyPush * activity;
-            float rear = SimulationMath.RearAmount(c.Time, worm.Phase, worm.Rear, c.RearInterval, c.RearDuration);
+            float rear = winding ? 1f : SimulationMath.RearAmount(c.Time, worm.Phase, worm.Rear, c.RearInterval, c.RearDuration);
+            float rearLift = winding ? StepConstants.LeapWindupLift : c.RearLift;
             float rearPoints = math.max(1f, count * c.RearLength);
             float swayAngle = omega * 0.5f * c.Time + worm.Phase;
             float3 sway = new(math.cos(swayAngle), 0f, math.sin(swayAngle));
@@ -222,7 +229,7 @@ namespace RUSH.WormSwarm
                 if (rearing)
                 {
                     float along = k / rearPoints;
-                    acceleration = c.Gravity * (1f - rear * (1f - along * along)) + up * (c.RearLift * rear * (1f - along));
+                    acceleration = c.Gravity * (1f - rear * (1f - along * along)) + up * (rearLift * rear * (1f - along));
                 }
                 else if (contact != 0)
                 {
@@ -253,6 +260,50 @@ namespace RUSH.WormSwarm
 
                 Accelerations[i] = acceleration;
             }
+        }
+
+        private void Fly(WormJobData worm, StepConstants c, float3 headTangent)
+        {
+            int first = worm.FirstPoint;
+            int count = worm.PointCount;
+            float inverseStep = c.InverseDeltaTime / worm.Scale;
+            float3 center = float3.zero;
+            float3 velocity = float3.zero;
+            float3 meanWrithe = float3.zero;
+            for (int k = 0; k < count; k++)
+            {
+                int i = first + k;
+                center += Positions[i];
+                velocity += Positions[i] - Previous[i];
+                meanWrithe += Writhe(worm, c, headTangent, k);
+            }
+
+            center /= count;
+            velocity *= inverseStep / count;
+            meanWrithe /= count;
+            float3 heading = SimulationMath.Normalized(velocity, headTangent);
+            float middle = (count - 1) * 0.5f;
+
+            for (int k = 0; k < count; k++)
+            {
+                int i = first + k;
+                float3 target = center + heading * ((middle - k) * worm.SegmentLength);
+                float3 relative = (Positions[i] - Previous[i]) * inverseStep - velocity;
+                float3 align = (target - Positions[i]) * StepConstants.LeapAlignStiffness - relative * StepConstants.LeapAlignDamping;
+                Accelerations[i] = c.Gravity + align + (Writhe(worm, c, headTangent, k) - meanWrithe) * c.LeapWiggle;
+            }
+        }
+
+        private float3 Writhe(WormJobData worm, StepConstants c, float3 headTangent, int k)
+        {
+            int i = worm.FirstPoint + k;
+            float3 tangent = k == 0 ? headTangent : SimulationMath.Normalized(Positions[i - 1] - Positions[i], headTangent);
+            float3 side = SimulationMath.Normalized(math.cross(tangent, c.Up), SimulationMath.Normalized(math.cross(tangent, new float3(1f, 0f, 0f)), new float3(0f, 0f, 1f)));
+            float3 bend = math.cross(side, tangent);
+            float omega = 2f * math.PI * worm.WiggleFrequency * StepConstants.LeapWiggleFrequencyScale;
+            float phase = omega * c.Time + worm.Phase - k * c.WavePhasePerPoint;
+            float envelope = 0.35f + 0.65f * math.sin(math.PI * (k + 0.5f) / worm.PointCount);
+            return (side * math.sin(phase) + bend * (0.6f * math.cos(phase * 0.8f))) * envelope;
         }
     }
 

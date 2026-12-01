@@ -31,6 +31,9 @@ namespace RUSH.WormSwarm
         public float LeapTimer;
         public float LeapElapsed;
         public float LeapCooldown;
+        public float LeapWindup;
+        public float LeapFlight;
+        public Vector3 LeapVelocity;
 
         public int LodInterval;
         public int LodPending;

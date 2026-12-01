@@ -47,7 +47,9 @@ MonoBehaviour:
   enableLeap: 1
   leapMinDistance: 1.2
   leapMaxDistance: 3.5
-  leapSpeed: 6
+  leapArcHeight: 0.7
+  leapWindup: 0.15
+  leapWiggle: 35
   leapCooldown: 2.5
   leapsPerSecond: 5
   leapLead: 1
