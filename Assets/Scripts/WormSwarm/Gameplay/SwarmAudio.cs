@@ -19,7 +19,12 @@ namespace RUSH.WormSwarm
         [SerializeField, Min(1)] private int wormsForFullVolume = 40;
         [Tooltip("Time for the crawl volume to follow the colony's activity, in seconds.")]
         [SerializeField, Min(0.01f)] private float volumeSmoothing = 0.3f;
+        [Tooltip("Range of the base pitch, picked once per emitter.")]
         [SerializeField] private Vector2 crawlPitch = new(0.9f, 1.1f);
+        [Tooltip("How far the pitch of each emitter drifts around its base pitch.")]
+        [SerializeField, Range(0f, 0.3f)] private float crawlPitchWander = 0.06f;
+        [Tooltip("How fast the pitch drifts. Lower values give slower, smoother changes.")]
+        [SerializeField, Min(0.01f)] private float crawlPitchWanderRate = 0.3f;
         [SerializeField, Range(1, 8)] private int maxCrawlEmitters = 4;
 
         [Header("Death")]
@@ -38,6 +43,8 @@ namespace RUSH.WormSwarm
         private WormSimulation simulation;
         private SwarmHealth health;
         private AudioSource[] crawlSources;
+        private float[] basePitches;
+        private float[] pitchSeeds;
         private AudioSource[] deathSources;
         private Vector3[] previousHeads;
         private Vector3[] groupSums;
@@ -149,6 +156,8 @@ namespace RUSH.WormSwarm
             }
 
             source.volume = Mathf.Lerp(source.volume, target, blend);
+            float drift = Mathf.PerlinNoise(pitchSeeds[group], Time.time * crawlPitchWanderRate) * 2f - 1f;
+            source.pitch = Mathf.Max(0.1f, basePitches[group] + drift * crawlPitchWander);
 
             if (target > SilentVolume && !source.isPlaying && source.clip != null)
             {
@@ -188,6 +197,8 @@ namespace RUSH.WormSwarm
                 return;
 
             crawlSources = new AudioSource[Mathf.Max(1, maxCrawlEmitters)];
+            basePitches = new float[crawlSources.Length];
+            pitchSeeds = new float[crawlSources.Length];
             groupSums = new Vector3[crawlSources.Length];
             groupSpeeds = new float[crawlSources.Length];
             groupCounts = new int[crawlSources.Length];
@@ -197,7 +208,9 @@ namespace RUSH.WormSwarm
                 source.clip = crawlLoop;
                 source.loop = true;
                 source.volume = 0f;
-                source.pitch = RandomIn(crawlPitch);
+                basePitches[i] = RandomIn(crawlPitch);
+                pitchSeeds[i] = Random.Range(0f, 1000f);
+                source.pitch = basePitches[i];
                 crawlSources[i] = source;
             }
 
