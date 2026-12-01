@@ -80,13 +80,29 @@ namespace RUSH.WormSwarm
         [Tooltip("Fraction of the body that lifts while rearing.")]
         [Range(0.1f, 0.8f)] public float rearLength = 0.4f;
 
+        [Header("Leap")]
+        [Tooltip("Worms close to the target leap at it while chasing or attacking.")]
+        public bool enableLeap = true;
+        [Tooltip("Worms closer than this to the target crawl onto it instead of leaping.")]
+        [Min(0f)] public float leapMinDistance = 1.2f;
+        [Tooltip("Worms farther than this from the target do not leap.")]
+        [Min(0f)] public float leapMaxDistance = 3.5f;
+        [Tooltip("Average travel speed of a leap, in m/s. It sets the flight time.")]
+        [Min(0.1f)] public float leapSpeed = 6f;
+        [Tooltip("Seconds a worm waits before it can leap again.")]
+        [Min(0f)] public float leapCooldown = 2.5f;
+        [Tooltip("Upper limit of leaps the whole colony starts per second.")]
+        [Min(0f)] public float leapsPerSecond = 5f;
+        [Tooltip("How much a leap leads a moving target. 1 aims where the target will be when the worm lands.")]
+        [Range(0f, 1.5f)] public float leapLead = 1f;
+
         [Header("Physics")]
         [Tooltip("Gravity acceleration, in m/s^2.")]
         public Vector3 gravity = new(0f, -14f, 0f);
         [Tooltip("Air drag rate, in 1/s. Velocity is multiplied by exp(-damping * dt) every substep.")]
         [Range(0f, 10f)] public float damping = 0.4f;
         [Tooltip("Maximum speed of any point, in m/s.")]
-        [Min(0.1f)] public float maxPointSpeed = 8f;
+        [Min(0.1f)] public float maxPointSpeed = 12f;
         [Tooltip("Fixed simulation step, in seconds.")]
         [Range(1f / 240f, 1f / 20f)] public float fixedTimestep = 1f / 60f;
         [Tooltip("Substeps per fixed step.")]
@@ -202,6 +218,9 @@ namespace RUSH.WormSwarm
             if (enableLod && lodFarDistance < lodNearDistance)
                 errors.AppendLine("LOD far distance must not be smaller than the near distance.");
 
+            if (enableLeap && leapMaxDistance < leapMinDistance)
+                errors.AppendLine("Leap max distance must not be smaller than the min distance.");
+
             if (enableLod && lodFarInterval < lodMidInterval)
                 errors.AppendLine("LOD far interval must not be smaller than the mid interval.");
 
@@ -221,6 +240,7 @@ namespace RUSH.WormSwarm
             gridCellSize = Mathf.Max(gridCellSize, MinimumGridCellSize);
             maxAttackDamage = Mathf.Max(maxAttackDamage, attackDamage);
             lodFarDistance = Mathf.Max(lodFarDistance, lodNearDistance);
+            leapMaxDistance = Mathf.Max(leapMaxDistance, leapMinDistance);
             lodFarInterval = Mathf.Max(lodFarInterval, lodMidInterval);
 
             if (!Validate(out string message))

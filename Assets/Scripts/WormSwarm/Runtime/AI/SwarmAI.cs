@@ -22,6 +22,15 @@ namespace RUSH.WormSwarm
         private const float WrapSpeed = 0.7f;
         private const float WrapClearance = 0.08f;
         private const float WrapMinHeight = 0.15f;
+        private const float LeapMinFlightTime = 0.25f;
+        private const float LeapMaxFlightTime = 0.75f;
+        private const float LeapSpeedMargin = 0.9f;
+        private const float LeapMinHeight = 0.35f;
+        private const float LeapMaxHeight = 0.95f;
+        private const float LeapClearance = 0.25f;
+        private const float LeapLaunchOffset = 0.05f;
+        private const float FallbackLeapHeight = 1f;
+        private const float TargetVelocitySmoothing = 8f;
         private const float AttackExitScale = 1.6f;
         private const float RegroupShare = 0.25f;
         private const float RegroupTimeout = 5f;
@@ -40,6 +49,10 @@ namespace RUSH.WormSwarm
         private float nextNavigationTime;
         private float searchTimer;
         private bool targetDetected;
+        private float leapBudget;
+        private bool hasLastTarget;
+        private Vector3 lastTargetPosition;
+        private Vector3 targetVelocity;
 
         public SwarmAI(WormSwarmSettings settings, SwarmNavigation navigation, Vector3 home)
         {
@@ -54,6 +67,8 @@ namespace RUSH.WormSwarm
         public Vector3 Home { get; set; }
         public Vector3 LastKnownTarget { get; private set; }
         public float ClosestDistance { get; private set; } = float.MaxValue;
+        public int Leaps { get; private set; }
+        public Vector3 TargetVelocity => targetVelocity;
         public bool HasEngulfTarget { get; private set; }
         public Vector3 EngulfStart { get; private set; }
         public Vector3 EngulfEnd { get; private set; }
@@ -86,6 +101,7 @@ namespace RUSH.WormSwarm
                 }
 
                 ClosestDistance = hasTarget ? ClosestHead(simulation, targetPosition) : float.MaxValue;
+                UpdateTargetVelocity(hasTarget, targetPosition, deltaTime);
 
                 if (time >= nextNavigationTime)
                 {
@@ -113,6 +129,7 @@ namespace RUSH.WormSwarm
                     searchTimer += deltaTime;
 
                 AssignWormTargets(simulation, targetPosition, time);
+                UpdateLeaps(simulation, hasTarget, targetPosition, deltaTime);
                 UpdateStuck(simulation, deltaTime);
             }
         }
@@ -265,6 +282,117 @@ namespace RUSH.WormSwarm
             Vector3 forward = Vector3.Cross(side, up);
             Vector3 radial = side * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
             return Vector3.Lerp(bottom, top, height) + radial * (EngulfRadius + WrapClearance);
+        }
+
+        public static bool TryLeapVelocity(Vector3 from, Vector3 to, Vector3 gravity, float damping, float speed, float maxSpeed,
+            out Vector3 velocity, out float flightTime)
+        {
+            Vector3 offset = to - from;
+            flightTime = Mathf.Clamp(offset.magnitude / Mathf.Max(0.1f, speed), LeapMinFlightTime, LeapMaxFlightTime);
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                float decay = damping * flightTime;
+                float correction = decay > 1e-4f ? decay / (1f - Mathf.Exp(-decay)) : 1f;
+                velocity = (offset / flightTime - gravity * (0.5f * flightTime)) * correction;
+                if (velocity.magnitude <= maxSpeed)
+                    return true;
+
+                flightTime *= 1.15f;
+            }
+
+            velocity = Vector3.zero;
+            return false;
+        }
+
+        private void UpdateTargetVelocity(bool hasTarget, Vector3 position, float deltaTime)
+        {
+            if (!hasTarget || deltaTime <= 0f)
+            {
+                hasLastTarget = false;
+                targetVelocity = Vector3.zero;
+                return;
+            }
+
+            if (hasLastTarget)
+            {
+                Vector3 velocity = (position - lastTargetPosition) / deltaTime;
+                targetVelocity = Vector3.Lerp(targetVelocity, velocity, 1f - Mathf.Exp(-TargetVelocitySmoothing * deltaTime));
+            }
+
+            lastTargetPosition = position;
+            hasLastTarget = true;
+        }
+
+        private void UpdateLeaps(WormSimulation simulation, bool hasTarget, Vector3 targetPosition, float deltaTime)
+        {
+            WormData[] worms = simulation.Worms;
+            for (int w = 0; w < simulation.WormCount; w++)
+            {
+                if (worms[w].LeapCooldown > 0f)
+                    worms[w].LeapCooldown -= deltaTime;
+            }
+
+            if (!settings.enableLeap || !hasTarget || State is not (SwarmState.Chasing or SwarmState.Attacking))
+                return;
+
+            leapBudget = Mathf.Min(leapBudget + settings.leapsPerSecond * deltaTime, Mathf.Max(1f, settings.leapsPerSecond));
+            if (leapBudget < 1f)
+                return;
+
+            Vector3 up = simulation.Up;
+            Vector3 lead = targetVelocity - up * Vector3.Dot(targetVelocity, up);
+            float minSquared = settings.leapMinDistance * settings.leapMinDistance;
+            float maxSquared = settings.leapMaxDistance * settings.leapMaxDistance;
+            float maxSpeed = settings.maxPointSpeed * LeapSpeedMargin;
+            int start = random.Next(simulation.WormCount);
+
+            for (int n = 0; n < simulation.WormCount && leapBudget >= 1f; n++)
+            {
+                int w = (start + n) % simulation.WormCount;
+                WormData worm = worms[w];
+                if (!worm.Alive || worm.LeapTimer > 0f || worm.LeapCooldown > 0f || simulation.Grounded[worm.FirstPoint] == 0)
+                    continue;
+
+                Vector3 head = simulation.HeadPosition(w);
+                Vector3 aim = LeapAim(targetPosition, up);
+                float distanceSquared = (aim - head).sqrMagnitude;
+                if (distanceSquared < minSquared || distanceSquared > maxSquared)
+                    continue;
+
+                if (!TryLeapVelocity(head, aim, settings.gravity, settings.damping, settings.leapSpeed, maxSpeed, out _, out float time))
+                    continue;
+
+                Vector3 led = aim + lead * (time * settings.leapLead);
+                if (!TryLeapVelocity(head, led, settings.gravity, settings.damping, settings.leapSpeed, maxSpeed, out Vector3 velocity, out time))
+                    continue;
+
+                if (IsLeapBlocked(head + up * LeapLaunchOffset, led))
+                    continue;
+
+                simulation.Launch(w, velocity, time);
+                worms[w].LeapCooldown = settings.leapCooldown * Mathf.Lerp(0.7f, 1.3f, (float)random.NextDouble());
+                leapBudget -= 1f;
+                Leaps++;
+            }
+        }
+
+        private Vector3 LeapAim(Vector3 targetPosition, Vector3 up)
+        {
+            if (!HasEngulfTarget)
+                return targetPosition + up * FallbackLeapHeight;
+
+            Vector3 axis = EngulfEnd - EngulfStart;
+            Vector3 axisUp = axis.sqrMagnitude > 1e-6f ? axis.normalized : up;
+            Vector3 bottom = EngulfStart - axisUp * EngulfRadius;
+            Vector3 top = EngulfEnd + axisUp * EngulfRadius;
+            return Vector3.Lerp(bottom, top, Mathf.Lerp(LeapMinHeight, LeapMaxHeight, (float)random.NextDouble()));
+        }
+
+        private bool IsLeapBlocked(Vector3 from, Vector3 to)
+        {
+            Vector3 offset = to - from;
+            float distance = offset.magnitude - (HasEngulfTarget ? EngulfRadius : 0f) - LeapClearance;
+            return distance > 0f && Physics.Raycast(from, offset.normalized, distance, settings.environmentMask, QueryTriggerInteraction.Ignore);
         }
 
         private float DirectAttackRangeSquared

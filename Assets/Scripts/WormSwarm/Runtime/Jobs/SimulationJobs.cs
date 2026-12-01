@@ -22,6 +22,8 @@ namespace RUSH.WormSwarm
         public float3 UnstickDirection;
         public byte Alive;
         public byte HasTarget;
+        public byte Leaping;
+        public byte Launching;
     }
 
     public struct CapsuleData
@@ -143,6 +145,13 @@ namespace RUSH.WormSwarm
             StepConstants c = Constants;
             int first = worm.FirstPoint;
             int count = worm.PointCount;
+            if (worm.Leaping != 0)
+            {
+                for (int k = 0; k < count; k++)
+                    Accelerations[first + k] = c.Gravity;
+                return;
+            }
+
             float3 up = c.Up;
             float3 head = Positions[first];
             float3 headTangent = SimulationMath.Normalized(head - Positions[first + 1], new float3(0f, 0f, 1f));
@@ -438,6 +447,9 @@ namespace RUSH.WormSwarm
                 return;
 
             WormJobData worm = Worms[PointWorm[i]];
+            if (worm.Launching != 0)
+                return;
+
             int k = i - worm.FirstPoint;
             float3 position = Positions[i];
             float3 direction = k == 0 ? position - Positions[i + 1] : Positions[i - 1] - position;

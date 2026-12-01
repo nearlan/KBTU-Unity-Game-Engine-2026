@@ -283,7 +283,7 @@ namespace RUSH.WormSwarm
 
             SwarmStats stats = Simulation.Stats;
             GUI.Label(new Rect(10f, 10f, 520f, 180f),
-                $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}\n" +
+                $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}  leaps {AI.Leaps}\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
                 $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}  sdf points {stats.SdfPoints} ({sdfVolumes.Count} volumes)\n" +

@@ -28,6 +28,10 @@ namespace RUSH.WormSwarm
         public float UnstickTimer;
         public Vector3 UnstickDirection;
 
+        public float LeapTimer;
+        public float LeapElapsed;
+        public float LeapCooldown;
+
         public int LodInterval;
         public int LodPending;
         public float LodScale;

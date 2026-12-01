@@ -16,6 +16,7 @@ namespace RUSH.WormSwarm
         private const int PointBatch = 256;
         private const int LodGroups = 16;
         private const int ScaledConstraintPasses = 2;
+        private const float LaunchWindow = 0.1f;
 
         private static readonly ProfilerMarker StepMarker = new("WormSwarm.Step");
         private static readonly ProfilerMarker JobsMarker = new("WormSwarm.Jobs");
@@ -184,7 +185,7 @@ namespace RUSH.WormSwarm
                 CollisionPairs = 0;
                 CollisionPairOverflow = 0;
 
-                PrepareWormJobs();
+                PrepareWormJobs(deltaTime);
                 new LodExpandJob
                 {
                     Worms = wormJobs,
@@ -287,7 +288,24 @@ namespace RUSH.WormSwarm
             Grid.Dispose();
         }
 
-        private void PrepareWormJobs()
+        public bool IsLeaping(int worm) => Worms[worm].LeapTimer > 0f;
+
+        public void Launch(int worm, Vector3 velocity, float flightTime)
+        {
+            ref WormData data = ref Worms[worm];
+            if (!data.Alive)
+                return;
+
+            float substep = Settings.fixedTimestep / Mathf.Max(1, Settings.substeps);
+            Vector3 displacement = velocity * (substep * Mathf.Max(1f, data.LodScale));
+            for (int i = data.FirstPoint; i < data.FirstPoint + data.PointCount; i++)
+                Previous[i] = Positions[i] - displacement;
+
+            data.LeapTimer = Mathf.Max(0f, flightTime);
+            data.LeapElapsed = 0f;
+        }
+
+        private void PrepareWormJobs(float deltaTime)
         {
             WormSwarmSettings s = Settings;
             float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
@@ -327,6 +345,12 @@ namespace RUSH.WormSwarm
                 ref WormData worm = ref Worms[w];
                 float scale = 0f;
                 float ratio = 1f;
+                if (worm.LeapTimer > 0f)
+                {
+                    worm.LeapTimer -= deltaTime;
+                    worm.LeapElapsed += deltaTime;
+                }
+
                 if (worm.Alive)
                 {
                     int group = LodGroup(worm.Group);
@@ -369,6 +393,8 @@ namespace RUSH.WormSwarm
                     UnstickDirection = worm.UnstickDirection,
                     Alive = worm.Alive ? (byte)1 : (byte)0,
                     HasTarget = worm.HasTarget ? (byte)1 : (byte)0,
+                    Leaping = worm.LeapTimer > 0f ? (byte)1 : (byte)0,
+                    Launching = worm.LeapTimer > 0f && worm.LeapElapsed < LaunchWindow ? (byte)1 : (byte)0,
                     Rear = worm.RearWeight
                 };
             }

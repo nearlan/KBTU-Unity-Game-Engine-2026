@@ -44,9 +44,16 @@ MonoBehaviour:
   rearDuration: 1.4
   rearLift: 12
   rearLength: 0.4
+  enableLeap: 1
+  leapMinDistance: 1.2
+  leapMaxDistance: 3.5
+  leapSpeed: 6
+  leapCooldown: 2.5
+  leapsPerSecond: 5
+  leapLead: 1
   gravity: {x: 0, y: -14, z: 0}
   damping: 0.4
-  maxPointSpeed: 8
+  maxPointSpeed: 12
   fixedTimestep: 0.016666668
   substeps: 2
   solverIterations: 4
