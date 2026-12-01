@@ -126,6 +126,20 @@ namespace RUSH.WormSwarm.Tests
         }
 
         [UnityTest]
+        public IEnumerator Death_PlaysParticleEffect()
+        {
+            yield return WaitSeconds(0.5f);
+            Transform root = ((Component)swarm).transform;
+            Assert.AreEqual(0, CountPlayingEffects(root));
+
+            WormSimulation simulation = swarm.Simulation;
+            Assert.IsTrue(swarm.Shoot(HeadRay(simulation, FirstAlive(simulation)), 10f, 1000f));
+            yield return null;
+
+            Assert.AreEqual(1, CountPlayingEffects(root), "Killing a worm must play exactly one death effect.");
+        }
+
+        [UnityTest]
         public IEnumerator Respawn_ReleasesPreviousSimulation()
         {
             WormSimulation previous = swarm.Simulation;
@@ -248,6 +262,18 @@ namespace RUSH.WormSwarm.Tests
             foreach (AudioSource source in root.GetComponentsInChildren<AudioSource>())
             {
                 if (source.isPlaying && source.volume > 0f && source.clip != null && source.clip.name == clipName)
+                    playing++;
+            }
+
+            return playing;
+        }
+
+        private static int CountPlayingEffects(Transform root)
+        {
+            int playing = 0;
+            foreach (ParticleSystem effect in root.GetComponentsInChildren<ParticleSystem>())
+            {
+                if (effect.isPlaying && effect.transform.parent == root)
                     playing++;
             }
 

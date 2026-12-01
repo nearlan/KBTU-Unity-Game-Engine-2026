@@ -4,10 +4,12 @@ using UnityEngine;
 namespace RUSH.WormSwarm
 {
     [DisallowMultipleComponent]
-    public class SwarmAudio : MonoBehaviour
+    public class SwarmAudio : MonoBehaviour, ISwarmListener
     {
         private const float SilentVolume = 0.001f;
         private const float SnapDistance = 6f;
+        private const string CrawlPrefix = "CrawlEmitter_";
+        private const string DeathPrefix = "DeathVoice_";
 
         [Header("Crawl")]
         [Tooltip("Looping crawl sound. One emitter follows each group of worms.")]
@@ -40,18 +42,18 @@ namespace RUSH.WormSwarm
         [SerializeField, Min(0.1f)] private float minDistance = 2.5f;
         [SerializeField, Min(1f)] private float maxDistance = 30f;
 
-        private WormSimulation simulation;
-        private SwarmHealth health;
-        private AudioSource[] crawlSources;
-        private float[] basePitches;
-        private float[] pitchSeeds;
-        private AudioSource[] deathSources;
-        private Vector3[] previousHeads;
-        private Vector3[] groupSums;
-        private float[] groupSpeeds;
-        private int[] groupCounts;
-        private int nextDeathVoice;
-        private float lastDeathTime = float.NegativeInfinity;
+        [System.NonSerialized] private WormSimulation simulation;
+        [System.NonSerialized] private SwarmHealth health;
+        [System.NonSerialized] private AudioSource[] crawlSources;
+        [System.NonSerialized] private float[] basePitches;
+        [System.NonSerialized] private float[] pitchSeeds;
+        [System.NonSerialized] private AudioSource[] deathSources;
+        [System.NonSerialized] private Vector3[] previousHeads;
+        [System.NonSerialized] private Vector3[] groupSums;
+        [System.NonSerialized] private float[] groupSpeeds;
+        [System.NonSerialized] private int[] groupCounts;
+        [System.NonSerialized] private int nextDeathVoice;
+        [System.NonSerialized] private float lastDeathTime = float.NegativeInfinity;
 
         public int PlayingCrawlEmitters
         {
@@ -196,6 +198,7 @@ namespace RUSH.WormSwarm
             if (crawlSources != null)
                 return;
 
+            RemoveEmitters(CrawlPrefix, DeathPrefix);
             crawlSources = new AudioSource[Mathf.Max(1, maxCrawlEmitters)];
             basePitches = new float[crawlSources.Length];
             pitchSeeds = new float[crawlSources.Length];
@@ -204,7 +207,7 @@ namespace RUSH.WormSwarm
             groupCounts = new int[crawlSources.Length];
             for (int i = 0; i < crawlSources.Length; i++)
             {
-                AudioSource source = CreateSource("CrawlEmitter_" + i);
+                AudioSource source = CreateSource(CrawlPrefix + i);
                 source.clip = crawlLoop;
                 source.loop = true;
                 source.volume = 0f;
@@ -216,7 +219,23 @@ namespace RUSH.WormSwarm
 
             deathSources = new AudioSource[Mathf.Max(1, deathVoices)];
             for (int i = 0; i < deathSources.Length; i++)
-                deathSources[i] = CreateSource("DeathVoice_" + i);
+                deathSources[i] = CreateSource(DeathPrefix + i);
+        }
+
+        private void RemoveEmitters(params string[] prefixes)
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = transform.GetChild(i);
+                foreach (string prefix in prefixes)
+                {
+                    if (child.name.StartsWith(prefix, System.StringComparison.Ordinal))
+                    {
+                        Destroy(child.gameObject);
+                        break;
+                    }
+                }
+            }
         }
 
         private AudioSource CreateSource(string sourceName)
