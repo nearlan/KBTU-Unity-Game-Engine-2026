@@ -38,5 +38,6 @@ namespace RUSH.WormSwarm
         public int LodInterval;
         public int LodPending;
         public float LodScale;
+        public float LastDelta;
     }
 }
