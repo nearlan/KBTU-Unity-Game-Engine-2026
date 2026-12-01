@@ -212,7 +212,7 @@ namespace RUSH.WormSwarm.Tests
 
         private static IWormSwarm FindSwarm()
         {
-            foreach (MonoBehaviour behaviour in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            foreach (MonoBehaviour behaviour in Object.FindObjectsByType<MonoBehaviour>())
             {
                 if (behaviour is IWormSwarm found)
                     return found;

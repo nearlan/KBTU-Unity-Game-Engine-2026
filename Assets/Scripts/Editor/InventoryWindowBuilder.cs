@@ -13,7 +13,7 @@ namespace RUSH.EditorTools
     {
         private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
         private const string WindowName = "InventoryWindow";
-        private const string SyntyRoot = "Assets/Synty/InterfaceApocalypseHUD/";
+        private const string SyntyRoot = "Assets/Packages/Synty/InterfaceApocalypseHUD/";
         private const string HudSprites = SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
         private const string Fonts = SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
 
