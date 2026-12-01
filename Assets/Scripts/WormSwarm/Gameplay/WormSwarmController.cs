@@ -30,6 +30,7 @@ namespace RUSH.WormSwarm
         private CharacterController targetController;
         private SwarmNavigation navigation;
         private SwarmHitDetection hitDetection;
+        private SwarmAudio swarmAudio;
         private IDamageable targetDamageable;
         private Vector3 obstacleStart;
         private Vector3 obstacleEnd;
@@ -120,6 +121,9 @@ namespace RUSH.WormSwarm
 
             Health = new SwarmHealth(Simulation, meshRenderer);
             Health.Died += HandleColonyDied;
+            swarmAudio = GetComponent<SwarmAudio>();
+            if (swarmAudio != null)
+                swarmAudio.Bind(Simulation, Health);
             Attack = new SwarmAttack(Simulation, gameObject);
             hitDetection = new SwarmHitDetection(Simulation, Health);
             if (isActiveAndEnabled)
@@ -221,6 +225,9 @@ namespace RUSH.WormSwarm
 
         private void ReleaseSimulation()
         {
+            if (swarmAudio != null)
+                swarmAudio.Unbind();
+
             if (hitDetection != null)
                 ShootableRegistry.Unregister(hitDetection);
 

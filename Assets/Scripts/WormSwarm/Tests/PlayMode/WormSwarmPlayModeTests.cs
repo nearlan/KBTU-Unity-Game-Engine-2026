@@ -14,6 +14,8 @@ namespace RUSH.WormSwarm.Tests
         private const string ScenePath = "Assets/Scenes/WormSwarmTest.unity";
         private const string ProbeName = "WormSwarmCollisionProbe";
         private const string PaletteName = "WormSwarmPalette";
+        private const string CrawlClipName = "S_Worm_Loop_Crawl";
+        private const string DeathClipName = "S_Worm_Death_01";
         private const float FloorTolerance = 0.02f;
         private const float ArenaHalfSize = 30f;
         private const float MaxSegmentError = 0.35f;
@@ -106,6 +108,21 @@ namespace RUSH.WormSwarm.Tests
             Assert.AreEqual(SwarmState.Dead, swarm.State);
             Assert.Greater(triangles, 0);
             Assert.AreEqual(0, simulation.Stats.MeshTriangles);
+        }
+
+        [UnityTest]
+        public IEnumerator Audio_PlaysCrawlLoopAndDeathSound()
+        {
+            yield return WaitSeconds(1.5f);
+            Transform root = ((Component)swarm).transform;
+            Assert.Greater(CountPlaying(root, CrawlClipName), 0, "No crawl emitter is playing.");
+            Assert.AreEqual(0, CountPlaying(root, DeathClipName));
+
+            WormSimulation simulation = swarm.Simulation;
+            Assert.IsTrue(swarm.Shoot(HeadRay(simulation, FirstAlive(simulation)), 10f, 1000f));
+            yield return null;
+
+            Assert.AreEqual(1, CountPlaying(root, DeathClipName), "Killing a worm must play exactly one death sound.");
         }
 
         [UnityTest]
@@ -223,6 +240,18 @@ namespace RUSH.WormSwarm.Tests
         {
             Vector3 head = simulation.HeadPosition(worm);
             return new Ray(head + Vector3.up * 2f, Vector3.down);
+        }
+
+        private static int CountPlaying(Transform root, string clipName)
+        {
+            int playing = 0;
+            foreach (AudioSource source in root.GetComponentsInChildren<AudioSource>())
+            {
+                if (source.isPlaying && source.volume > 0f && source.clip != null && source.clip.name == clipName)
+                    playing++;
+            }
+
+            return playing;
         }
 
         private static int CountObjects<T>(string name) where T : Object
