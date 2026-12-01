@@ -22,8 +22,6 @@ namespace RUSH.WormSwarm
         private const float WrapSpeed = 0.7f;
         private const float WrapClearance = 0.08f;
         private const float WrapMinHeight = 0.15f;
-        private const float RegroupHoldSpeed = 0.35f;
-        private const float SearchSpeed = 0.8f;
         private const float AttackExitScale = 1.6f;
         private const float RegroupShare = 0.25f;
         private const float RegroupTimeout = 5f;
@@ -229,7 +227,7 @@ namespace RUSH.WormSwarm
 
                     case SwarmState.Regrouping when group == navigation.MainGroup:
                         worm.Target = main + worm.FormationOffset;
-                        worm.SpeedMultiplier = RegroupHoldSpeed;
+                        worm.SpeedMultiplier = settings.regroupHoldSpeedMultiplier;
                         worm.RearWeight = IdleRear;
                         break;
 
@@ -241,8 +239,10 @@ namespace RUSH.WormSwarm
                         worm.Target = waypoint + worm.FormationOffset * spread;
                         worm.SpeedMultiplier = State switch
                         {
-                            SwarmState.Searching => SearchSpeed,
+                            SwarmState.Searching => settings.searchSpeedMultiplier,
+                            SwarmState.Chasing => settings.chaseSpeedMultiplier,
                             SwarmState.Attacking => settings.attackSpeedMultiplier,
+                            SwarmState.Regrouping => settings.chaseSpeedMultiplier,
                             _ => 1f
                         };
                         worm.RearWeight = State == SwarmState.Searching ? SearchRear : ChaseRear;

@@ -37,8 +37,16 @@ namespace RUSH.WormSwarm
         [Min(0f)] public float moveSpeed = 2f;
         [Tooltip("Relative random variation of the speed per worm.")]
         [Range(0f, 0.8f)] public float moveSpeedVariation = 0.3f;
+        [Tooltip("Speed multiplier while chasing the target.")]
+        [Min(0f)] public float chaseSpeedMultiplier = 1.5f;
         [Tooltip("Speed multiplier while attacking the target.")]
-        [Min(0f)] public float attackSpeedMultiplier = 1.4f;
+        [Min(0f)] public float attackSpeedMultiplier = 1.8f;
+        [Tooltip("Speed multiplier while searching the place where the target was last seen.")]
+        [Min(0f)] public float searchSpeedMultiplier = 0.8f;
+        [Tooltip("Speed multiplier of the main group while it waits for separated worms to regroup.")]
+        [Min(0f)] public float regroupHoldSpeedMultiplier = 0.35f;
+        [Tooltip("Upper limit of the crawl speed in m/s, whatever the state and the per-worm variation. Keep it below the player's sprint speed so the player can outrun the colony.")]
+        [Min(0f)] public float maxCrawlSpeed = 5.5f;
         [Tooltip("Steering acceleration of the head towards its target, in m/s^2.")]
         [Min(0f)] public float acceleration = 14f;
         [Tooltip("Forward push of body points on surfaces, as a fraction of the along-body friction at the worm's speed. 1 lets the body keep up with the head.")]

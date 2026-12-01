@@ -359,7 +359,7 @@ namespace RUSH.WormSwarm
                     PointCount = worm.PointCount,
                     SegmentLength = worm.SegmentLength,
                     BendRestLength = worm.SegmentLength * bendRest,
-                    Speed = worm.Speed * worm.SpeedMultiplier,
+                    Speed = Mathf.Min(worm.Speed * worm.SpeedMultiplier, s.maxCrawlSpeed),
                     WiggleFrequency = worm.WiggleFrequency,
                     Phase = worm.Phase,
                     UnstickTimer = worm.UnstickTimer,

@@ -24,7 +24,11 @@ MonoBehaviour:
   tailTaper: 0.35
   moveSpeed: 2
   moveSpeedVariation: 0.3
-  attackSpeedMultiplier: 1.4
+  chaseSpeedMultiplier: 1.5
+  attackSpeedMultiplier: 1.8
+  searchSpeedMultiplier: 0.8
+  regroupHoldSpeedMultiplier: 0.35
+  maxCrawlSpeed: 5.5
   acceleration: 14
   bodyPush: 1
   wiggleAmplitude: 9
