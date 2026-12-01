@@ -63,7 +63,10 @@ namespace RUSH.Weapons
                 muzzleFlash.Play();
 
             Transform ignored = Owner != null ? Owner.transform : transform;
-            if (PhysicsQuery.Raycast(aimRay, range, hitMask, ignored, out RaycastHit hit))
+            bool hitWorld = PhysicsQuery.Raycast(aimRay, range, hitMask, ignored, out RaycastHit hit);
+            if (ShootableRegistry.Raycast(aimRay, hitWorld ? hit.distance : range, out ShootableHit shot))
+                HandleShootableHit(aimRay, shot);
+            else if (hitWorld)
                 HandleHit(aimRay, hit);
         }
 
@@ -93,6 +96,14 @@ namespace RUSH.Weapons
 
             Casing casing = Instantiate(casingPrefab, ejectionSocket.position, ejectionSocket.rotation);
             casing.Launch(velocity, Owner != null ? Owner.GetComponent<Collider>() : null);
+        }
+
+        private void HandleShootableHit(Ray aimRay, ShootableHit shot)
+        {
+            shot.Target.ApplyHit(shot, new DamageInfo(damage, shot.Point, aimRay.direction, Owner));
+
+            if (impactPrefab != null)
+                Instantiate(impactPrefab, shot.Point, Quaternion.LookRotation(shot.Normal));
         }
 
         private void HandleHit(Ray aimRay, RaycastHit hit)

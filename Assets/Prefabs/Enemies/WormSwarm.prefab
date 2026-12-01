@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6681910113011624756
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 539989043125866778}
+  - component: {fileID: 8205844016902781675}
+  - component: {fileID: 5452771825895746426}
+  - component: {fileID: 3084121160939823011}
+  m_Layer: 0
+  m_Name: WormSwarm
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &539989043125866778
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6681910113011624756}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8205844016902781675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6681910113011624756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa225570ceeec7644924eda5c3b1b26e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.WormSwarm.WormSwarmController
+  settings: {fileID: 11400000, guid: 7a3eefdb2df486f46b36af6e15ea85cc, type: 2}
+  material: {fileID: 2100000, guid: b07137122daca7846aec0dc0cdb1d895, type: 2}
+  target: {fileID: 0}
+  targetTag: Player
+  spawnOnStart: 1
+  drawPoints: 0
+  drawConstraints: 0
+  drawTargets: 0
+  drawNavigation: 1
+  drawBounds: 1
+  showStats: 0
+--- !u!114 &5452771825895746426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6681910113011624756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c128ccc32ea63d4f96c4e6702d21391, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.WormSwarm.SwarmAudio
+  crawlLoop: {fileID: 8300000, guid: 41447c5347bef3d4aac68c2c1b155b80, type: 3}
+  crawlVolume: 1
+  idleCrawlLevel: 0.35
+  wormsForFullVolume: 40
+  volumeSmoothing: 0.3
+  crawlPitch: {x: 0.9, y: 1.1}
+  crawlPitchWander: 0.06
+  crawlPitchWanderRate: 0.3
+  maxCrawlEmitters: 4
+  deathClips:
+  - {fileID: 8300000, guid: 51b2e0cc97011bf47bd79e81bfba0e65, type: 3}
+  deathVolume: 0.85
+  deathPitch: {x: 0.85, y: 1.2}
+  deathVoices: 6
+  minDeathInterval: 0.05
+  minDistance: 2.5
+  maxDistance: 30
+--- !u!114 &3084121160939823011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6681910113011624756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 226c27b262d794b4abca8aa9cca24e6c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.WormSwarm.SwarmDeathEffects
+  deathEffect: {fileID: 2868946620075217360, guid: 414161a3d7f975a409fa8e038c623770, type: 3}
+  poolSize: 10
+  minInterval: 0.02
+  shotInfluence: 0.5
+  effectScale: 1
