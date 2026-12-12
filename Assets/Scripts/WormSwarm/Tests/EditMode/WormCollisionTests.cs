@@ -33,7 +33,7 @@ namespace RUSH.WormSwarm.Tests
 
             float cellSize = radius * 2f;
             grid.ScheduleNeighbors(positions, radii, pointWorm, scale, count, cellSize, 0f,
-                grid.ScheduleBuild(positions, active, count, cellSize, default)).Complete();
+                grid.ScheduleBuild(positions, radii, pointWorm, active, count, cellSize, default)).Complete();
 
             Assert.AreEqual(count, grid.EntryCount);
 
@@ -76,9 +76,11 @@ namespace RUSH.WormSwarm.Tests
         {
             using NativeArray<float3> positions = new(new[] { float3.zero, new float3(1f), new float3(2f) }, Allocator.TempJob);
             using NativeArray<byte> active = new(new byte[] { 1, 0, 1 }, Allocator.TempJob);
+            using NativeArray<float> radii = new(new[] { 0.1f, 0.1f, 0.1f }, Allocator.TempJob);
+            using NativeArray<int> pointWorm = new(new[] { 0, 1, 2 }, Allocator.TempJob);
             using SpatialHashGrid grid = new(3, 64);
 
-            grid.ScheduleBuild(positions, active, 3, 0.5f, default).Complete();
+            grid.ScheduleBuild(positions, radii, pointWorm, active, 3, 0.5f, default).Complete();
 
             Assert.AreEqual(2, grid.EntryCount);
         }
@@ -93,7 +95,7 @@ namespace RUSH.WormSwarm.Tests
                 simulation.Spawn(Vector3.zero, 0f, 1);
                 simulation.Grid.ScheduleNeighbors(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointScale,
                     simulation.PointCount, settings.gridCellSize, settings.PairMargin,
-                    simulation.Grid.ScheduleBuild(simulation.Points, simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
+                    simulation.Grid.ScheduleBuild(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
 
                 for (int i = 0; i < simulation.PointCount; i++)
                 {

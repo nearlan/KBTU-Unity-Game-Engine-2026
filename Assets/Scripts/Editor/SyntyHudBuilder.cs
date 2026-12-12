@@ -12,7 +12,7 @@ namespace RUSH.EditorTools
     public static class SyntyHudBuilder
     {
         private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
-        private const string SyntyRoot = "Assets/Synty/InterfaceApocalypseHUD/";
+        private const string SyntyRoot = "Assets/Packages/Synty/InterfaceApocalypseHUD/";
 
         private const string ScreenHudPath = SyntyRoot + "Prefabs/_PreMadeHUDs/Screen_HUD_Apocalypse_Minimal_01.prefab";
         private const string DamageVignettePath = SyntyRoot + "Prefabs/FullscreenFX/FX_Apocalypse_Damage_Vignette_01.prefab";

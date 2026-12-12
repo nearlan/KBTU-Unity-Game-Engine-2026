@@ -31,6 +31,7 @@ namespace RUSH.WormSwarm
         private float time;
         private int stepIndex;
         private bool anyScaled;
+        private bool longStep;
         private readonly int[] groupIntervals = new int[LodGroups];
         private bool disposed;
 
@@ -148,7 +149,8 @@ namespace RUSH.WormSwarm
                     FormationOffset = RandomOffset(random, s.formationSpread),
                     ProgressAnchor = head,
                     LodInterval = 1,
-                    LodScale = 1f
+                    LodScale = 1f,
+                    LastDelta = s.fixedTimestep
                 };
                 WormDirty[w] = 1;
 
@@ -174,6 +176,7 @@ namespace RUSH.WormSwarm
 
         public void Step(float deltaTime)
         {
+            longStep = deltaTime > Settings.fixedTimestep * 1.01f;
             using (StepMarker.Auto())
             {
                 int substeps = Mathf.Max(1, Settings.substeps);
@@ -198,7 +201,7 @@ namespace RUSH.WormSwarm
                 new ResetCountersJob { Resolved = resolvedCounts, Totals = totals }.Run();
 
                 for (int s = 0; s < substeps; s++)
-                    Substep(substep);
+                    Substep(substep, s == 0);
 
                 new SumResolvedJob { Resolved = resolvedCounts, Totals = totals }.Run();
                 Stats.ResolvedCollisions = totals[CounterSlot.Resolved];
@@ -288,6 +291,12 @@ namespace RUSH.WormSwarm
             Grid.Dispose();
         }
 
+        public float LastSubstep(in WormData worm)
+        {
+            float delta = worm.LastDelta > 0f ? worm.LastDelta : Settings.fixedTimestep;
+            return delta / Mathf.Max(1, Settings.substeps);
+        }
+
         public bool IsLeaping(int worm) => Worms[worm].LeapTimer > 0f || Worms[worm].LeapWindup > 0f;
 
         public Vector3 BodyCenter(int worm)
@@ -318,7 +327,7 @@ namespace RUSH.WormSwarm
 
         private void Release(ref WormData data)
         {
-            float substep = Settings.fixedTimestep / Mathf.Max(1, Settings.substeps) * Mathf.Max(1f, data.LodScale);
+            float substep = LastSubstep(data);
             Vector3 displacement = data.LeapVelocity * substep;
             for (int i = data.FirstPoint; i < data.FirstPoint + data.PointCount; i++)
                 Previous[i] = Positions[i] - displacement;
@@ -397,7 +406,9 @@ namespace RUSH.WormSwarm
                     if (worm.LodPending >= interval || (stepIndex + group) % interval == 0)
                     {
                         scale = worm.LodPending;
-                        ratio = worm.LodScale > 0f ? scale / worm.LodScale : 1f;
+                        float effective = deltaTime * scale;
+                        ratio = worm.LastDelta > 0f ? effective / worm.LastDelta : 1f;
+                        worm.LastDelta = effective;
                         worm.LodScale = scale;
                         worm.LodPending = 0;
                         WormDirty[w] = 1;
@@ -470,7 +481,7 @@ namespace RUSH.WormSwarm
             };
         }
 
-        private void Substep(float deltaTime)
+        private void Substep(float deltaTime, bool rebuildNeighbors)
         {
             StepConstants constants = BuildConstants(deltaTime);
             SdfCollisionSolver sdf = Environment as SdfCollisionSolver;
@@ -501,9 +512,9 @@ namespace RUSH.WormSwarm
                     Constants = constants
                 }.ScheduleParallel(PointCount, PointBatch, handle);
 
-                if (WormCollisionsEnabled)
+                if (WormCollisionsEnabled && rebuildNeighbors)
                 {
-                    handle = Grid.ScheduleBuild(Points, PointActive, PointCount, Settings.gridCellSize, handle);
+                    handle = Grid.ScheduleBuild(Points, Radii, PointWorm, PointActive, PointCount, Settings.gridCellSize, handle);
                     handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointScale, PointCount, Settings.gridCellSize, Settings.PairMargin, handle);
                     handle = Grid.ScheduleSumCounters(totals, PointCount, handle);
                 }
@@ -553,7 +564,7 @@ namespace RUSH.WormSwarm
                     }.ScheduleParallel(PointCount, PointBatch, handle);
                 }
 
-                if (anyScaled)
+                if (anyScaled || longStep)
                 {
                     for (int pass = 0; pass < ScaledConstraintPasses; pass++)
                     {
@@ -563,7 +574,7 @@ namespace RUSH.WormSwarm
                             InverseMass = InverseMass,
                             Positions = Points,
                             BendingStiffness = constants.BendingStiffness,
-                            MinScale = 1.5f
+                            MinScale = longStep ? 0f : 1.5f
                         }.ScheduleParallel(WormCount, WormBatch, handle);
                     }
                 }

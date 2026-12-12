@@ -15,6 +15,10 @@ namespace RUSH.WormSwarm
         private NativeArray<int> cursor;
         private NativeArray<int> entries;
         private NativeArray<int> pointBucket;
+        private NativeArray<int3> pointCell;
+        private NativeArray<float4> sortedPoints;
+        private NativeArray<int3> sortedCells;
+        private NativeArray<int> sortedWorms;
         private NativeArray<int> neighbors;
         private NativeArray<int> neighborCounts;
         private NativeArray<int> checks;
@@ -29,6 +33,10 @@ namespace RUSH.WormSwarm
             cursor = new NativeArray<int>(BucketCount, Allocator.Persistent);
             entries = new NativeArray<int>(capacity, Allocator.Persistent);
             pointBucket = new NativeArray<int>(capacity, Allocator.Persistent);
+            pointCell = new NativeArray<int3>(capacity, Allocator.Persistent);
+            sortedPoints = new NativeArray<float4>(capacity, Allocator.Persistent);
+            sortedCells = new NativeArray<int3>(capacity, Allocator.Persistent);
+            sortedWorms = new NativeArray<int>(capacity, Allocator.Persistent);
             neighbors = new NativeArray<int>(capacity * NeighborsPerPoint, Allocator.Persistent);
             neighborCounts = new NativeArray<int>(capacity, Allocator.Persistent);
             checks = new NativeArray<int>(capacity, Allocator.Persistent);
@@ -44,11 +52,14 @@ namespace RUSH.WormSwarm
         public NativeArray<int> NeighborCounts => neighborCounts;
         public int EntryCount => bucketStart[BucketCount];
 
-        public JobHandle ScheduleBuild(NativeArray<float3> positions, NativeArray<byte> active, int count, float cellSize, JobHandle dependency)
+        public JobHandle ScheduleBuild(NativeArray<float3> positions, NativeArray<float> radii, NativeArray<int> pointWorm,
+            NativeArray<byte> active, int count, float cellSize, JobHandle dependency)
         {
             return new GridBuildJob
             {
                 Positions = positions,
+                Radii = radii,
+                PointWorm = pointWorm,
                 Active = active,
                 Count = count,
                 InverseCellSize = 1f / math.max(1e-4f, cellSize),
@@ -56,7 +67,11 @@ namespace RUSH.WormSwarm
                 BucketStart = bucketStart,
                 Cursor = cursor,
                 Entries = entries,
-                PointBucket = pointBucket
+                PointBucket = pointBucket,
+                PointCell = pointCell,
+                SortedPoints = sortedPoints,
+                SortedCells = sortedCells,
+                SortedWorms = sortedWorms
             }.Schedule(dependency);
         }
 
@@ -69,6 +84,9 @@ namespace RUSH.WormSwarm
                 Radii = radii,
                 PointWorm = pointWorm,
                 Scale = scale,
+                SortedPoints = sortedPoints,
+                SortedCells = sortedCells,
+                SortedWorms = sortedWorms,
                 InverseCellSize = 1f / math.max(1e-4f, cellSize),
                 Mask = Mask,
                 Margin = margin,
@@ -107,6 +125,10 @@ namespace RUSH.WormSwarm
             if (cursor.IsCreated) cursor.Dispose();
             if (entries.IsCreated) entries.Dispose();
             if (pointBucket.IsCreated) pointBucket.Dispose();
+            if (pointCell.IsCreated) pointCell.Dispose();
+            if (sortedPoints.IsCreated) sortedPoints.Dispose();
+            if (sortedCells.IsCreated) sortedCells.Dispose();
+            if (sortedWorms.IsCreated) sortedWorms.Dispose();
             if (neighbors.IsCreated) neighbors.Dispose();
             if (neighborCounts.IsCreated) neighborCounts.Dispose();
             if (checks.IsCreated) checks.Dispose();
@@ -117,6 +139,8 @@ namespace RUSH.WormSwarm
         private struct GridBuildJob : IJob
         {
             [ReadOnly] public NativeArray<float3> Positions;
+            [ReadOnly] public NativeArray<float> Radii;
+            [ReadOnly] public NativeArray<int> PointWorm;
             [ReadOnly] public NativeArray<byte> Active;
             public int Count;
             public float InverseCellSize;
@@ -125,6 +149,10 @@ namespace RUSH.WormSwarm
             public NativeArray<int> Cursor;
             public NativeArray<int> Entries;
             public NativeArray<int> PointBucket;
+            public NativeArray<int3> PointCell;
+            public NativeArray<float4> SortedPoints;
+            public NativeArray<int3> SortedCells;
+            public NativeArray<int> SortedWorms;
 
             public void Execute()
             {
@@ -140,7 +168,9 @@ namespace RUSH.WormSwarm
                         continue;
                     }
 
-                    int bucket = Hash(CellOf(Positions[i], InverseCellSize), Mask);
+                    int3 cell = CellOf(Positions[i], InverseCellSize);
+                    int bucket = Hash(cell, Mask);
+                    PointCell[i] = cell;
                     PointBucket[i] = bucket;
                     BucketStart[bucket + 1]++;
                 }
@@ -157,19 +187,26 @@ namespace RUSH.WormSwarm
                     if (bucket < 0)
                         continue;
 
-                    Entries[Cursor[bucket]] = i;
-                    Cursor[bucket]++;
+                    int slot = Cursor[bucket];
+                    Entries[slot] = i;
+                    SortedPoints[slot] = new float4(Positions[i], Radii[i]);
+                    SortedCells[slot] = PointCell[i];
+                    SortedWorms[slot] = PointWorm[i];
+                    Cursor[bucket] = slot + 1;
                 }
             }
         }
 
-        [BurstCompile]
+        [BurstCompile(DisableSafetyChecks = true)]
         private struct CollectNeighborsJob : IJobFor
         {
             [ReadOnly] public NativeArray<float3> Positions;
             [ReadOnly] public NativeArray<float> Radii;
             [ReadOnly] public NativeArray<int> PointWorm;
             [ReadOnly] public NativeArray<float> Scale;
+            [ReadOnly] public NativeArray<float4> SortedPoints;
+            [ReadOnly] public NativeArray<int3> SortedCells;
+            [ReadOnly] public NativeArray<int> SortedWorms;
             [ReadOnly] public NativeArray<int> BucketStart;
             [ReadOnly] public NativeArray<int> Entries;
             public float InverseCellSize;
@@ -193,28 +230,28 @@ namespace RUSH.WormSwarm
                     float radius = Radii[i] + Margin;
                     int worm = PointWorm[i];
                     int3 cell = CellOf(position, InverseCellSize);
-                    FixedList128Bytes<int> visited = default;
                     int baseIndex = i * NeighborsPerPoint;
 
                     for (int x = -1; x <= 1; x++)
                     for (int y = -1; y <= 1; y++)
                     for (int z = -1; z <= 1; z++)
                     {
-                        int bucket = Hash(cell + new int3(x, y, z), Mask);
-                        if (visited.Contains(bucket))
-                            continue;
-
-                        visited.Add(bucket);
+                        int3 visit = cell + new int3(x, y, z);
+                        int bucket = Hash(visit, Mask);
                         int end = BucketStart[bucket + 1];
                         for (int e = BucketStart[bucket]; e < end; e++)
                         {
+                            if (math.any(SortedCells[e] != visit))
+                                continue;
+
                             int j = Entries[e];
-                            if (j == i || PointWorm[j] == worm && math.abs(j - i) <= ExcludedNeighbors)
+                            if (j == i || SortedWorms[e] == worm && math.abs(j - i) <= ExcludedNeighbors)
                                 continue;
 
                             tested++;
-                            float reach = radius + Radii[j];
-                            if (math.lengthsq(Positions[j] - position) >= reach * reach)
+                            float4 other = SortedPoints[e];
+                            float reach = radius + other.w;
+                            if (math.lengthsq(other.xyz - position) >= reach * reach)
                                 continue;
 
                             if (count == NeighborsPerPoint)

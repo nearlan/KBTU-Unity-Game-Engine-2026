@@ -71,7 +71,7 @@ MonoBehaviour:
   dynamicObstacleMask:
     serializedVersion: 2
     m_Bits: 0
-  gridCellSize: 0.25
+  gridCellSize: 0.22
   gridBuckets: 16384
   navigationUpdateInterval: 0.5
   waypointReachDistance: 0.7

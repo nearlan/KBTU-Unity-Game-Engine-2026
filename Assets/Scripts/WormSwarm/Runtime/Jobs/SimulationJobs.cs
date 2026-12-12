@@ -377,7 +377,7 @@ namespace RUSH.WormSwarm
         }
     }
 
-    [BurstCompile]
+    [BurstCompile(DisableSafetyChecks = true)]
     public struct CollisionGatherJob : IJobFor
     {
         [ReadOnly] public NativeArray<float3> Positions;
@@ -405,6 +405,9 @@ namespace RUSH.WormSwarm
                 int baseIndex = i * SpatialHashGrid.NeighborsPerPoint;
                 int count = NeighborCounts[i];
                 int resolved = 0;
+                bool supported = false;
+                float3 support = float3.zero;
+                float3 steepest = float3.zero;
 
                 for (int n = 0; n < count; n++)
                 {
@@ -425,7 +428,19 @@ namespace RUSH.WormSwarm
                     resolved++;
 
                     if (-normal.y > SupportY)
-                        SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, -normal, ContactKind.Worm);
+                    {
+                        if (!supported || -normal.y > support.y)
+                            support = -normal;
+                        if (!supported || -normal.y < steepest.y)
+                            steepest = -normal;
+                        supported = true;
+                    }
+                }
+
+                if (supported)
+                {
+                    SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, support, ContactKind.Worm);
+                    SimulationMath.MarkContact(Grounded, ContactNormals, WallNormals, i, steepest, ContactKind.Worm);
                 }
 
                 Resolved[i] += resolved;

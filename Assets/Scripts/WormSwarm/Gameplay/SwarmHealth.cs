@@ -49,7 +49,7 @@ namespace RUSH.WormSwarm
 
         private void ApplyImpulse(WormData worm, int point, Vector3 direction)
         {
-            float impulse = simulation.Settings.hitImpulse * simulation.Settings.fixedTimestep / Mathf.Max(1, simulation.Settings.substeps);
+            float impulse = simulation.Settings.hitImpulse * simulation.LastSubstep(worm);
             if (impulse <= 0f)
                 return;
 

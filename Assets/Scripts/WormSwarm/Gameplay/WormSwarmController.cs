@@ -8,6 +8,8 @@ namespace RUSH.WormSwarm
     [DisallowMultipleComponent]
     public class WormSwarmController : MonoBehaviour, IWormSwarm
     {
+        private const float StatsRefreshInterval = 0.25f;
+
         [SerializeField] private WormSwarmSettings settings;
         [SerializeField] private Material material;
         [SerializeField] private Transform target;
@@ -38,6 +40,8 @@ namespace RUSH.WormSwarm
         private bool hasObstacle;
         private float accumulator;
         private float simulationTime;
+        [System.NonSerialized] private GUIContent statsContent;
+        [System.NonSerialized] private float nextStatsTime;
 
         public WormSimulation Simulation { get; private set; }
         public WormSwarmSettings Settings => settings;
@@ -156,25 +160,25 @@ namespace RUSH.WormSwarm
             stopwatch.Restart();
             float step = settings.fixedTimestep;
             accumulator = Mathf.Min(accumulator + Time.deltaTime, step * settings.maxStepsPerFrame);
-            int steps = 0;
+            int steps = Mathf.FloorToInt(accumulator / step + 1e-4f);
 
-            while (accumulator >= step)
+            if (steps > 0)
             {
+                float delta = step * steps;
                 UpdateTargetObstacle();
                 if (hasObstacle)
                     AI.SetEngulfTarget(obstacleStart, obstacleEnd, obstacleRadius);
                 else
                     AI.ClearEngulfTarget();
                 bool hasTarget = HasLiveTarget();
-                AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, step, simulationTime);
+                AI.Step(Simulation, hasTarget, hasTarget ? target.position : Vector3.zero, delta, simulationTime);
                 UpdateLodReference();
-                Simulation.Step(step);
-                simulationTime += step;
+                Simulation.Step(delta);
+                simulationTime += delta;
 
                 if (hasObstacle)
                     Attack.Update(targetDamageable, obstacleStart, obstacleEnd, obstacleRadius, simulationTime);
-                accumulator -= step;
-                steps++;
+                accumulator = Mathf.Max(0f, accumulator - delta);
             }
 
             stopwatch.Stop();
@@ -281,14 +285,26 @@ namespace RUSH.WormSwarm
             if (!showStats || Simulation == null)
                 return;
 
+            if (statsContent == null || Event.current.type == EventType.Repaint && Time.unscaledTime >= nextStatsTime)
+            {
+                statsContent ??= new GUIContent();
+                statsContent.text = BuildStatsText();
+                nextStatsTime = Time.unscaledTime + StatsRefreshInterval;
+            }
+
+            GUI.Label(new Rect(10f, 10f, 520f, 180f), statsContent);
+        }
+
+        private string BuildStatsText()
+        {
             SwarmStats stats = Simulation.Stats;
-            GUI.Label(new Rect(10f, 10f, 520f, 180f),
+            return
                 $"State {State}  groups {navigation.GroupCount}  closest {AI.ClosestDistance:0.0} m  touching {Attack.TouchingWorms}  hits {hitDetection.Hits}  leaps {AI.Leaps}\n" +
                 $"Worms {stats.ActiveWorms}/{Simulation.WormCount}  points {stats.ActivePoints}\n" +
                 $"Simulation {stats.SimulationMilliseconds:0.00} ms ({stats.StepsLastFrame} steps)  mesh {stats.RenderingMilliseconds:0.00} ms\n" +
                 $"Collision checks {stats.CollisionChecks}  resolved {stats.ResolvedCollisions}  env queries {stats.EnvironmentQueries}  sdf points {stats.SdfPoints} ({sdfVolumes.Count} volumes)\n" +
                 $"LOD near {stats.NearWorms}  mid {stats.MidWorms}  far {stats.FarWorms}  updated {stats.UpdatedWorms}\n" +
-                $"Vertices {stats.MeshVertices}  triangles {stats.MeshTriangles}");
+                $"Vertices {stats.MeshVertices}  triangles {stats.MeshTriangles}";
         }
 
         private void OnDrawGizmos()

@@ -132,7 +132,7 @@ namespace RUSH.WormSwarm
 
         [Header("Spatial Grid")]
         [Tooltip("Cell size of the worm-to-worm spatial hash. Must be at least twice the largest point radius plus the pair margin.")]
-        [Min(0.01f)] public float gridCellSize = 0.25f;
+        [Min(0.01f)] public float gridCellSize = 0.22f;
         [Tooltip("Number of hash buckets. Rounded up to a power of two.")]
         [Min(64)] public int gridBuckets = 16384;
 
