@@ -9,8 +9,11 @@ namespace RUSH.Players
         public event Action AmmunitionFilled;
         public event Action ReloadEnded;
         public event Action InspectEnded;
+        public event Action ReloadCycleEnded;
 
         private void OnEjectCasing() => CasingEjected?.Invoke();
+
+        private void OnReloadCycleEnded() => ReloadCycleEnded?.Invoke();
 
         private void OnAmmunitionFill() => AmmunitionFilled?.Invoke();
 

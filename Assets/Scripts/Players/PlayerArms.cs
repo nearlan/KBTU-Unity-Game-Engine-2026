@@ -15,6 +15,8 @@ namespace RUSH.Players
         private static readonly int FireEmptyState = Animator.StringToHash("Fire Empty");
         private static readonly int ReloadState = Animator.StringToHash("Reload");
         private static readonly int ReloadEmptyState = Animator.StringToHash("Reload Empty");
+        private static readonly int ReloadInsertState = Animator.StringToHash("Reload Insert");
+        private static readonly int ReloadCloseState = Animator.StringToHash("Reload Close");
         private static readonly int InspectState = Animator.StringToHash("Inspect");
         private static readonly int DefaultState = Animator.StringToHash("Default");
         private static readonly int UnholsterState = Animator.StringToHash("Unholster");
@@ -24,6 +26,7 @@ namespace RUSH.Players
         [SerializeField, Min(0f)] private float locomotionDamping = 0.15f;
         [SerializeField, Min(0f)] private float aimingDamping = 0.075f;
         [SerializeField, Min(0f)] private float fireTransition = 0.05f;
+        [SerializeField, Min(0f)] private float reloadStageTransition = 0.06f;
 
         private Animator animator;
         private int overlayLayer;
@@ -65,6 +68,10 @@ namespace RUSH.Players
         public void PlayFireEmpty() => animator.CrossFade(FireEmptyState, fireTransition, overlayLayer, 0f);
 
         public void PlayReload(bool empty) => animator.Play(empty ? ReloadEmptyState : ReloadState, actionsLayer, 0f);
+
+        public void PlayReloadInsert() => animator.CrossFadeInFixedTime(ReloadInsertState, reloadStageTransition, actionsLayer, 0f);
+
+        public void PlayReloadClose() => animator.CrossFadeInFixedTime(ReloadCloseState, reloadStageTransition, actionsLayer, 0f);
 
         public void PlayInspect() => animator.Play(InspectState, actionsLayer, 0f);
 

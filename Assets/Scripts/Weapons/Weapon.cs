@@ -41,6 +41,7 @@ namespace RUSH.Weapons
 
         public virtual AmmoDefinition AmmoType => null;
         public virtual int MissingRounds => 0;
+        public virtual bool ReloadsPerRound => false;
 
         public abstract bool IsAutomatic { get; }
         public abstract bool IsReadyToFire { get; }
@@ -104,6 +105,14 @@ namespace RUSH.Weapons
         public abstract void BeginReload();
 
         public abstract void FillAmmunition(int rounds);
+
+        public virtual void ContinueReload()
+        {
+        }
+
+        public virtual void FinishReload()
+        {
+        }
 
         public virtual void EjectCasing()
         {
