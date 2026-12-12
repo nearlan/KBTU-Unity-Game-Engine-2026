@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace RUSH.Items
 {
-    public class Inventory : MonoBehaviour
+    public partial class Inventory : MonoBehaviour
     {
         [SerializeField, Min(1)] private int columns = 5;
         [SerializeField, Min(1)] private int rows = 4;
@@ -54,6 +54,11 @@ namespace RUSH.Items
 
         public bool CanPlace(Vector2Int size, Vector2Int position, InventoryItem ignore = null)
         {
+            return CanPlace(size, position, Cells, ignore);
+        }
+
+        private bool CanPlace(Vector2Int size, Vector2Int position, InventoryItem[] grid, InventoryItem ignore = null)
+        {
             if (position.x < 0 || position.y < 0 || position.x + size.x > columns || position.y + size.y > rows)
                 return false;
 
@@ -64,7 +69,7 @@ namespace RUSH.Items
             {
                 for (int x = position.x; x < position.x + size.x; x++)
                 {
-                    InventoryItem occupant = Cells[y * columns + x];
+                    InventoryItem occupant = grid[y * columns + x];
                     if (occupant != null && occupant != ignore)
                         return false;
                 }
@@ -74,6 +79,11 @@ namespace RUSH.Items
         }
 
         public bool TryFindSpace(ItemDefinition definition, out Vector2Int position, out bool rotated)
+        {
+            return TryFindSpace(definition, Cells, out position, out rotated);
+        }
+
+        private bool TryFindSpace(ItemDefinition definition, InventoryItem[] grid, out Vector2Int position, out bool rotated)
         {
             for (int pass = 0; pass < 2; pass++)
             {
@@ -87,7 +97,7 @@ namespace RUSH.Items
                     for (int x = 0; x < columns; x++)
                     {
                         position = new Vector2Int(x, y);
-                        if (CanPlace(size, position))
+                        if (CanPlace(size, position, grid))
                             return true;
                     }
                 }
@@ -284,7 +294,11 @@ namespace RUSH.Items
 
         private void Occupy(InventoryItem item, InventoryItem value)
         {
-            InventoryItem[] grid = cells ?? Cells;
+            Occupy(cells ?? Cells, item, value);
+        }
+
+        private void Occupy(InventoryItem[] grid, InventoryItem item, InventoryItem value)
+        {
             Vector2Int size = item.Size;
             for (int y = item.Position.y; y < item.Position.y + size.y; y++)
             {

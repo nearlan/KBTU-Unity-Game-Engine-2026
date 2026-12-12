@@ -39,11 +39,12 @@ namespace RUSH.Players
         private bool wantsCrouch;
 
         public bool SprintBlocked { get; set; }
+        public bool InputBlocked { get; set; }
         public bool IsAiming { get; set; }
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
         public bool IsGrounded => controller.isGrounded;
-        public float MoveAmount => enabled ? Mathf.Clamp01(input.Move.magnitude) : 0f;
+        public float MoveAmount => enabled && !InputBlocked ? Mathf.Clamp01(input.Move.magnitude) : 0f;
         public float PlanarSpeed => new Vector3(controller.velocity.x, 0f, controller.velocity.z).magnitude;
 
         private void Awake()
@@ -62,6 +63,15 @@ namespace RUSH.Players
 
         private void Update()
         {
+            if (InputBlocked)
+            {
+                IsSprinting = false;
+                planarVelocity = Vector3.zero;
+                UpdateVerticalSpeed();
+                controller.Move(Vector3.up * (verticalSpeed * Time.deltaTime));
+                return;
+            }
+
             UpdateCrouch();
 
             Vector2 moveInput = Vector2.ClampMagnitude(input.Move, 1f);
@@ -92,7 +102,7 @@ namespace RUSH.Players
             {
                 verticalSpeed = GroundedVerticalSpeed;
 
-                if (input.JumpPressed && !IsCrouching && stamina.TryConsumeJump())
+                if (!InputBlocked && input.JumpPressed && !IsCrouching && stamina.TryConsumeJump())
                     verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight);
             }
 

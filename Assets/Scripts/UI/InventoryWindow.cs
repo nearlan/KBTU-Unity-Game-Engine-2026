@@ -142,7 +142,7 @@ namespace RUSH.UI
 
         public void SetOpen(bool open)
         {
-            if (open == IsOpen)
+            if (open == IsOpen || (open && weaponHandler.InputBlocked))
                 return;
 
             IsOpen = open;

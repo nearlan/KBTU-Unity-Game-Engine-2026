@@ -15,7 +15,7 @@ namespace RUSH.Items
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public string Description => description;
         public Sprite Icon => icon;
-        public int MaxStack => maxStack;
+        public int MaxStack => Mathf.Max(1, maxStack);
         public Vector2Int Size => Vector2Int.Max(size, Vector2Int.one);
         public ItemPickup WorldPrefab => worldPrefab;
 

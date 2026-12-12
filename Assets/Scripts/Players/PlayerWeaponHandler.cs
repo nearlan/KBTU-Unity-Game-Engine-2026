@@ -108,7 +108,14 @@ namespace RUSH.Players
                 DropItem(hands, selected);
 
             if (input.InteractPressed)
+            {
                 TryPickUp();
+                if (InputBlocked)
+                {
+                    IsAiming = false;
+                    return;
+                }
+            }
 
             HandleSwitching();
 
