@@ -112,3 +112,8 @@ InitTestScene*.unity*
 .claude
 /tools/
 /ArtSource/
+
+# Codex files
+.agents
+skills-lock.json
+AGENTS.md
