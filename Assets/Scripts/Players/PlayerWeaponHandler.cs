@@ -42,6 +42,7 @@ namespace RUSH.Players
         private int equippedLayer;
         private int worldLayer;
         private bool isReloading;
+        private bool reloadCancelRequested;
         private bool isInspecting;
         private bool suppressAutoSelect;
 
@@ -71,6 +72,7 @@ namespace RUSH.Players
             animationEvents.CasingEjected += HandleCasingEjected;
             animationEvents.AmmunitionFilled += HandleAmmunitionFilled;
             animationEvents.ReloadEnded += HandleReloadEnded;
+            animationEvents.ReloadCycleEnded += HandleReloadCycleEnded;
             animationEvents.InspectEnded += HandleInspectEnded;
             hands.Changed += HandleHandsChanged;
         }
@@ -80,6 +82,7 @@ namespace RUSH.Players
             animationEvents.CasingEjected -= HandleCasingEjected;
             animationEvents.AmmunitionFilled -= HandleAmmunitionFilled;
             animationEvents.ReloadEnded -= HandleReloadEnded;
+            animationEvents.ReloadCycleEnded -= HandleReloadCycleEnded;
             animationEvents.InspectEnded -= HandleInspectEnded;
             hands.Changed -= HandleHandsChanged;
             IsAiming = false;
@@ -246,7 +249,14 @@ namespace RUSH.Players
             if (!pressed && !held)
                 return;
 
-            if (isReloading || !CurrentWeapon.IsReadyToFire)
+            if (isReloading)
+            {
+                if (pressed && CurrentWeapon.ReloadsPerRound && CurrentWeapon.HasAmmunition)
+                    reloadCancelRequested = true;
+                return;
+            }
+
+            if (!CurrentWeapon.IsReadyToFire)
                 return;
 
             if (CurrentWeapon.HasAmmunition)
@@ -365,6 +375,7 @@ namespace RUSH.Players
         private void ResetActionState()
         {
             isReloading = false;
+            reloadCancelRequested = false;
             isInspecting = false;
             IsAiming = false;
         }
@@ -400,12 +411,31 @@ namespace RUSH.Players
             if (!isReloading || CurrentWeapon == null)
                 return;
 
-            CurrentWeapon.FillAmmunition(TakeRounds(CurrentWeapon, CurrentWeapon.MissingRounds));
+            int rounds = CurrentWeapon.ReloadsPerRound ? Mathf.Min(1, CurrentWeapon.MissingRounds) : CurrentWeapon.MissingRounds;
+            CurrentWeapon.FillAmmunition(TakeRounds(CurrentWeapon, rounds));
+        }
+
+        private void HandleReloadCycleEnded()
+        {
+            if (!isReloading || CurrentWeapon == null || !CurrentWeapon.ReloadsPerRound)
+                return;
+
+            if (!reloadCancelRequested && CurrentWeapon.CanReload && AvailableRounds(CurrentWeapon) > 0)
+            {
+                arms.PlayReloadInsert();
+                CurrentWeapon.ContinueReload();
+                return;
+            }
+
+            reloadCancelRequested = false;
+            arms.PlayReloadClose();
+            CurrentWeapon.FinishReload();
         }
 
         private void HandleReloadEnded()
         {
             isReloading = false;
+            reloadCancelRequested = false;
         }
 
         private void HandleInspectEnded()

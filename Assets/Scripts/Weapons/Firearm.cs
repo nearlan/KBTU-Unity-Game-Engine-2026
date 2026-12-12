@@ -10,6 +10,8 @@ namespace RUSH.Weapons
         private static readonly int FireState = Animator.StringToHash("Fire");
         private static readonly int ReloadState = Animator.StringToHash("Reload");
         private static readonly int ReloadEmptyState = Animator.StringToHash("Reload Empty");
+        private static readonly int ReloadInsertState = Animator.StringToHash("Reload Insert");
+        private static readonly int ReloadCloseState = Animator.StringToHash("Reload Close");
 
         [Header("Firing")]
         [SerializeField] private bool automatic;
@@ -18,10 +20,13 @@ namespace RUSH.Weapons
         [SerializeField, Min(1f)] private float range = 200f;
         [SerializeField, Min(0f)] private float impactForce = 15f;
         [SerializeField] private LayerMask hitMask = ~0;
+        [SerializeField, Min(1)] private int pelletsPerShot = 1;
+        [SerializeField, Range(0f, 30f)] private float spreadAngle;
 
         [Header("Ammunition")]
         [SerializeField, Min(1)] private int magazineSize = 30;
         [SerializeField] private AmmoDefinition ammoType;
+        [SerializeField] private bool reloadPerRound;
 
         [Header("Effects")]
         [SerializeField] private MuzzleFlash muzzleFlash;
@@ -43,6 +48,7 @@ namespace RUSH.Weapons
         public override bool CanReload => Ammunition < magazineSize;
         public override AmmoDefinition AmmoType => ammoType;
         public override int MissingRounds => magazineSize - Ammunition;
+        public override bool ReloadsPerRound => reloadPerRound;
 
         protected override void Awake()
         {
@@ -63,11 +69,28 @@ namespace RUSH.Weapons
                 muzzleFlash.Play();
 
             Transform ignored = Owner != null ? Owner.transform : transform;
-            bool hitWorld = PhysicsQuery.Raycast(aimRay, range, hitMask, ignored, out RaycastHit hit);
-            if (ShootableRegistry.Raycast(aimRay, hitWorld ? hit.distance : range, out ShootableHit shot))
-                HandleShootableHit(aimRay, shot);
+            for (int i = 0; i < pelletsPerShot; i++)
+                FirePellet(Scatter(aimRay), ignored);
+        }
+
+        private void FirePellet(Ray ray, Transform ignored)
+        {
+            bool hitWorld = PhysicsQuery.Raycast(ray, range, hitMask, ignored, out RaycastHit hit);
+            if (ShootableRegistry.Raycast(ray, hitWorld ? hit.distance : range, out ShootableHit shot))
+                HandleShootableHit(ray, shot);
             else if (hitWorld)
-                HandleHit(aimRay, hit);
+                HandleHit(ray, hit);
+        }
+
+        private Ray Scatter(Ray aimRay)
+        {
+            if (spreadAngle <= 0f)
+                return aimRay;
+
+            Vector2 offset = Random.insideUnitCircle * Mathf.Tan(spreadAngle * Mathf.Deg2Rad);
+            Quaternion basis = Quaternion.LookRotation(aimRay.direction);
+            Vector3 direction = basis * new Vector3(offset.x, offset.y, 1f);
+            return new Ray(aimRay.origin, direction.normalized);
         }
 
         public override void FireEmpty()
@@ -78,6 +101,16 @@ namespace RUSH.Weapons
         public override void BeginReload()
         {
             PlayAnimation(HasAmmunition ? ReloadState : ReloadEmptyState);
+        }
+
+        public override void ContinueReload()
+        {
+            PlayAnimation(ReloadInsertState);
+        }
+
+        public override void FinishReload()
+        {
+            PlayAnimation(ReloadCloseState);
         }
 
         public override void FillAmmunition(int rounds)
