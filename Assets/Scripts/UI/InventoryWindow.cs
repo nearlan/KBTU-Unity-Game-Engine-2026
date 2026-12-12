@@ -43,6 +43,7 @@ namespace RUSH.UI
         [SerializeField] private InventoryGridView backpackGrid;
         [SerializeField] private InventoryGridView[] handGrids;
         [SerializeField] private InventoryItemView dragGhost;
+        [SerializeField] private InventoryItemDetails details;
         [SerializeField, Range(0f, 1f)] private float draggedAlpha = 0.35f;
         [SerializeField, Range(0f, 1f)] private float ghostAlpha = 0.85f;
         [SerializeField, Min(0f)] private float fadeSpeed = 12f;
@@ -52,6 +53,8 @@ namespace RUSH.UI
         private bool dirty = true;
         private int ammoSignature;
         private InventoryItem hoveredItem;
+        private Inventory inspectedInventory;
+        private InventoryItem inspectedItem;
 
         private bool dragging;
         private Inventory dragInventory;
@@ -74,6 +77,8 @@ namespace RUSH.UI
             backpackGrid.Bind(this);
             foreach (InventoryGridView grid in handGrids)
                 grid.Bind(this);
+            if (details != null)
+                details.Bind(UseInspectedItem, DropInspectedItem);
 
             if (dragGhost != null)
             {
@@ -124,9 +129,12 @@ namespace RUSH.UI
                 UpdateDragPreview();
                 MoveGhost();
             }
-            else if (input.InteractPressed && TryGetHovered(out InventoryGridView grid, out Vector2Int cell))
+            else if (input.InteractPressed)
             {
-                UseAt(grid, cell);
+                if (TryGetHovered(out InventoryGridView grid, out Vector2Int cell))
+                    UseAt(grid, cell);
+                else
+                    UseInspectedItem();
             }
 
             int signature = ComputeAmmoSignature();
@@ -152,7 +160,10 @@ namespace RUSH.UI
             weaponHandler.InputBlocked = open;
 
             if (!open)
+            {
                 CancelDrag();
+                Inspect(null, null);
+            }
 
             hoveredItem = null;
             Refresh();
@@ -160,8 +171,13 @@ namespace RUSH.UI
 
         public void HandleClick(InventoryGridView grid, PointerEventData eventData)
         {
-            if (IsOpen && !dragging && eventData.button == PointerEventData.InputButton.Right)
-                UseAt(grid, grid.ScreenToCell(eventData.position));
+            if (!IsOpen || dragging || (eventData.button != PointerEventData.InputButton.Left &&
+                                        eventData.button != PointerEventData.InputButton.Right))
+                return;
+
+            Inventory source = InventoryOf(grid);
+            InventoryItem item = source.GetAt(ToInventoryCell(grid, grid.ScreenToCell(eventData.position)));
+            Inspect(source, item);
         }
 
         public void HandleBeginDrag(InventoryGridView grid, PointerEventData eventData)
@@ -170,11 +186,12 @@ namespace RUSH.UI
                 return;
 
             Inventory source = InventoryOf(grid);
-            Vector2Int cell = ToInventoryCell(grid, grid.ScreenToCell(eventData.position));
+            Vector2Int cell = ToInventoryCell(grid, grid.ScreenToCell(eventData.pressPosition));
             InventoryItem item = source.GetAt(cell);
             if (item == null)
                 return;
 
+            Inspect(null, null);
             dragging = true;
             dragInventory = source;
             dragItem = item;
@@ -265,11 +282,48 @@ namespace RUSH.UI
                 return;
 
             if (item.Definition.IsUsable)
-                itemActions.Use(source, item);
+                UseItem(source, item);
             else if (source == Hands)
                 weaponHandler.Select(item);
             else
                 weaponHandler.MoveToHands(source, item);
+        }
+
+        private void Inspect(Inventory source, InventoryItem item)
+        {
+            inspectedInventory = item != null ? source : null;
+            inspectedItem = item;
+            details?.SetFeedback(string.Empty);
+            dirty = true;
+        }
+
+        private bool CanActOnInspectedItem => IsOpen && !dragging && inspectedInventory != null &&
+            inspectedInventory.Contains(inspectedItem);
+
+        private void UseInspectedItem()
+        {
+            if (CanActOnInspectedItem && inspectedItem.Definition.IsUsable)
+                UseItem(inspectedInventory, inspectedItem);
+        }
+
+        private void UseItem(Inventory source, InventoryItem item)
+        {
+            bool used = itemActions.Use(source, item);
+            if (item != inspectedItem)
+                return;
+
+            string message = string.Empty;
+            if (!used)
+                message = item.Definition is HealingItemDefinition && owner.CurrentHealth >= owner.MaxHealth
+                    ? "Здоровье уже полное"
+                    : "Предмет нельзя использовать";
+            details?.SetFeedback(message);
+        }
+
+        private void DropInspectedItem()
+        {
+            if (CanActOnInspectedItem && !weaponHandler.DropItem(inspectedInventory, inspectedItem))
+                details?.SetFeedback("Предмет нельзя выбросить");
         }
 
         private void RotateDrag()
@@ -391,6 +445,11 @@ namespace RUSH.UI
 
         private void Refresh()
         {
+            if (inspectedItem != null && !inspectedInventory.Contains(inspectedItem))
+                Inspect(null, null);
+
+            if (details != null)
+                details.Show(inspectedItem, inspectedItem != null ? IconOf(inspectedItem) : null);
             dirty = false;
 
             backpackGrid.BeginItems();
@@ -414,7 +473,8 @@ namespace RUSH.UI
         {
             float alpha = item == dragItem ? draggedAlpha : 1f;
             bool selected = item == weaponHandler.SelectedItem;
-            grid.AddItem(IconOf(item), position, item.Size, item.Rotated, LabelFor(item), item == hoveredItem, selected, alpha);
+            grid.AddItem(IconOf(item), position, item.Size, item.Rotated, LabelFor(item), item == hoveredItem, selected,
+                alpha, item == inspectedItem);
         }
 
         private static Sprite IconOf(InventoryItem item)

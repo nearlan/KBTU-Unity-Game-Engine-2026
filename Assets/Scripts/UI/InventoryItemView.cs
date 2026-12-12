@@ -11,6 +11,7 @@ namespace RUSH.UI
         [SerializeField] private TMP_Text label;
         [SerializeField] private GameObject highlight;
         [SerializeField] private GameObject selectedMarker;
+        [SerializeField] private GameObject inspectedMarker;
         [SerializeField, Min(0f)] private float iconPadding = 10f;
 
         private CanvasGroup canvasGroup;
@@ -19,7 +20,8 @@ namespace RUSH.UI
 
         private CanvasGroup Group => canvasGroup != null ? canvasGroup : canvasGroup = GetComponent<CanvasGroup>();
 
-        public void Show(Sprite sprite, string text, bool rotated, bool highlighted, bool selected, float alpha = 1f)
+        public void Show(Sprite sprite, string text, bool rotated, bool highlighted, bool selected, float alpha = 1f,
+            bool inspected = false)
         {
             icon.sprite = sprite;
             icon.enabled = sprite != null;
@@ -39,6 +41,9 @@ namespace RUSH.UI
 
             if (selectedMarker != null)
                 selectedMarker.SetActive(selected);
+
+            if (inspectedMarker != null)
+                inspectedMarker.SetActive(inspected);
 
             Group.alpha = alpha;
         }

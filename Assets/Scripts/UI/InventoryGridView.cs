@@ -75,7 +75,8 @@ namespace RUSH.UI
             shownCount = 0;
         }
 
-        public void AddItem(Sprite icon, Vector2Int position, Vector2Int size, bool rotated, string label, bool highlighted, bool selected, float alpha)
+        public void AddItem(Sprite icon, Vector2Int position, Vector2Int size, bool rotated, string label, bool highlighted,
+            bool selected, float alpha, bool inspected)
         {
             InventoryItemView view;
             if (shownCount < views.Count)
@@ -96,7 +97,7 @@ namespace RUSH.UI
             rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = new Vector2(position.x * Step, -position.y * Step);
             rect.sizeDelta = CellSizeFor(size);
-            view.Show(icon, label, rotated, highlighted, selected, alpha);
+            view.Show(icon, label, rotated, highlighted, selected, alpha, inspected);
         }
 
         public void EndItems()
