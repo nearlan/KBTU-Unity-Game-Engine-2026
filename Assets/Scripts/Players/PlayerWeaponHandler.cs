@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RUSH.Core;
+using RUSH.Effects;
 using RUSH.Items;
 using RUSH.Weapons;
 using UnityEngine;
@@ -25,6 +26,7 @@ namespace RUSH.Players
         [SerializeField, Min(0f)] private float pickupRange = 3f;
         [SerializeField, Min(0f)] private float pickupRadius = 0.35f;
         [SerializeField] private LayerMask pickupMask = ~0;
+        [SerializeField] private PickupGlow pickupGlow = new();
 
         [Header("Drop")]
         [SerializeField, Min(0f)] private float throwSpeed = 4f;
@@ -45,6 +47,7 @@ namespace RUSH.Players
         private bool reloadCancelRequested;
         private bool isInspecting;
         private bool suppressAutoSelect;
+        private InventoryItem pendingItemUse;
 
         public event Action<Weapon> Fired;
         public event Action SelectionChanged;
@@ -54,7 +57,7 @@ namespace RUSH.Players
         public Weapon CurrentWeapon => selected?.Instance as Weapon;
         public bool InputBlocked { get; set; }
         public bool IsAiming { get; private set; }
-        public bool IsBusy => isReloading || isInspecting;
+        public bool IsBusy => isReloading || isInspecting || pendingItemUse != null;
         public bool IsFiring => CurrentWeapon != null && !InputBlocked && input.AttackHeld && CurrentWeapon.HasAmmunition;
         public bool HasUnlimitedAmmunition => CurrentWeapon != null && CurrentWeapon.AmmoType == null;
         public int ReserveAmmunition => CurrentWeapon != null ? AvailableRounds(CurrentWeapon) : 0;
@@ -74,6 +77,7 @@ namespace RUSH.Players
             animationEvents.ReloadEnded += HandleReloadEnded;
             animationEvents.ReloadCycleEnded += HandleReloadCycleEnded;
             animationEvents.InspectEnded += HandleInspectEnded;
+            animationEvents.HeldItemUsed += HandleHeldItemUsed;
             hands.Changed += HandleHandsChanged;
         }
 
@@ -84,7 +88,9 @@ namespace RUSH.Players
             animationEvents.ReloadEnded -= HandleReloadEnded;
             animationEvents.ReloadCycleEnded -= HandleReloadCycleEnded;
             animationEvents.InspectEnded -= HandleInspectEnded;
+            animationEvents.HeldItemUsed -= HandleHeldItemUsed;
             hands.Changed -= HandleHandsChanged;
+            pendingItemUse = null;
             IsAiming = false;
         }
 
@@ -94,6 +100,8 @@ namespace RUSH.Players
 
             if (startingWeapon != null)
                 StoreWeapon(Instantiate(startingWeapon), false);
+            if (selected == null)
+                HandleHandsChanged();
         }
 
         private void Update()
@@ -122,8 +130,8 @@ namespace RUSH.Players
             if (CurrentWeapon == null)
             {
                 IsAiming = false;
-                if (selected != null && input.AttackPressed)
-                    itemActions.Use(hands, selected);
+                if (input.AttackPressed)
+                    BeginHeldItemUse();
                 return;
             }
 
@@ -132,6 +140,11 @@ namespace RUSH.Players
 
             HandleFiring();
             UpdateAiming();
+        }
+
+        private void LateUpdate()
+        {
+            pickupGlow.Draw(viewCamera, pickupRange + pickupRadius, pickupMask);
         }
 
         public void Select(InventoryItem item, bool inspect = false)
@@ -149,7 +162,7 @@ namespace RUSH.Players
             else
             {
                 ResetActionState();
-                arms.SetWeapon(null);
+                arms.SetItem(item.Definition);
             }
 
             SelectionChanged?.Invoke();
@@ -157,7 +170,19 @@ namespace RUSH.Players
 
         public bool MoveToHands(Inventory source, InventoryItem item)
         {
-            if (source == null || source == hands || item == null || !hands.TryFindSpace(item.Definition, out Vector2Int position, out _))
+            if (source == null || source == hands || item == null)
+                return false;
+
+            foreach (InventoryItem target in hands.Items)
+            {
+                if (item.CanMergeInto(target) && Inventory.TryMerge(source, item, hands, target))
+                {
+                    Select(target);
+                    return true;
+                }
+            }
+
+            if (!hands.TryFindSpace(item.Definition, out Vector2Int position, out _))
                 return false;
 
             if (!Inventory.TryTransfer(source, item, hands, position, false))
@@ -165,6 +190,25 @@ namespace RUSH.Players
 
             Select(hands.GetAt(position));
             return true;
+        }
+
+        private void BeginHeldItemUse()
+        {
+            if (selected == null || !selected.Definition.IsUsable || pendingItemUse != null)
+                return;
+
+            if (arms.PlayItemUse())
+                pendingItemUse = selected;
+            else
+                itemActions.Use(hands, selected);
+        }
+
+        private void HandleHeldItemUsed()
+        {
+            InventoryItem item = pendingItemUse;
+            pendingItemUse = null;
+            if (item != null && item == selected && hands.Contains(item))
+                itemActions.Use(hands, item);
         }
 
         public bool DropItem(Inventory source, InventoryItem item)
@@ -381,6 +425,7 @@ namespace RUSH.Players
 
         private void ResetActionState()
         {
+            pendingItemUse = null;
             isReloading = false;
             reloadCancelRequested = false;
             isInspecting = false;

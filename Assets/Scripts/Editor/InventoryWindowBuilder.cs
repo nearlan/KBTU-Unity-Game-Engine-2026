@@ -16,6 +16,7 @@ namespace RUSH.EditorTools
         private const string SyntyRoot = "Assets/Packages/Synty/InterfaceApocalypseHUD/";
         private const string HudSprites = SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
         private const string Fonts = SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
+        private const string EmptyItemIcon = SyntyRoot + "Sprites/Icons_Inventory/ICON_Apocalpyse_Inventory_Backpack_01.png";
 
         private const float CellSize = 104f;
         private const float CellSpacing = 10f;
@@ -162,9 +163,10 @@ namespace RUSH.EditorTools
 
             Image card = CreateImage("ItemDetails", panel, LoadSprite("Box_Large_02"), CellColor, 2f);
             Place(card.rectTransform, new Vector2(detailsLeft, -DetailsTop), new Vector2(DetailsWidth, DetailsHeight));
-            TMP_Text empty = CreateText("EmptyPrompt", card.transform, "Выберите предмет", "Body", 27f, TextColor,
-                TextAlignmentOptions.Center);
-            Stretch(empty.rectTransform, 20f);
+            Image empty = CreateImage("EmptyIcon", card.transform, LoadSpriteAtPath(EmptyItemIcon), MutedTextColor);
+            empty.rectTransform.sizeDelta = new Vector2(102f, 102f);
+            empty.preserveAspect = true;
+            empty.raycastTarget = false;
             RectTransform content = CreateRect("Content", card.transform);
             Stretch(content);
 
@@ -375,7 +377,11 @@ namespace RUSH.EditorTools
 
         private static Sprite LoadSprite(string name)
         {
-            string path = HudSprites + name + ".png";
+            return LoadSpriteAtPath(HudSprites + name + ".png");
+        }
+
+        private static Sprite LoadSpriteAtPath(string path)
+        {
             foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
             {
                 if (asset is Sprite sprite)

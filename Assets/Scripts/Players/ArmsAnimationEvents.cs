@@ -10,6 +10,7 @@ namespace RUSH.Players
         public event Action ReloadEnded;
         public event Action InspectEnded;
         public event Action ReloadCycleEnded;
+        public event Action HeldItemUsed;
 
         private void OnEjectCasing() => CasingEjected?.Invoke();
 
@@ -20,6 +21,8 @@ namespace RUSH.Players
         private void OnAnimationEndedReload() => ReloadEnded?.Invoke();
 
         private void OnAnimationEndedInspect() => InspectEnded?.Invoke();
+
+        private void OnHeldItemUsed() => HeldItemUsed?.Invoke();
 
         private void OnAnimationEndedHolster()
         {

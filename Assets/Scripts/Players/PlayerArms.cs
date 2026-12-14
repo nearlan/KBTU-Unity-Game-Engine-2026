@@ -1,3 +1,4 @@
+using RUSH.Items;
 using RUSH.Weapons;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ namespace RUSH.Players
         private static readonly int InspectState = Animator.StringToHash("Inspect");
         private static readonly int DefaultState = Animator.StringToHash("Default");
         private static readonly int UnholsterState = Animator.StringToHash("Unholster");
+        private static readonly int ItemEquipState = Animator.StringToHash("Base Layer.Equip");
+        private static readonly int ItemUseState = Animator.StringToHash("Base Layer.Use");
 
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private Renderer[] renderers;
@@ -27,11 +30,14 @@ namespace RUSH.Players
         [SerializeField, Min(0f)] private float aimingDamping = 0.075f;
         [SerializeField, Min(0f)] private float fireTransition = 0.05f;
         [SerializeField, Min(0f)] private float reloadStageTransition = 0.06f;
+        [SerializeField] private RuntimeAnimatorController itemController;
+        [SerializeField] private HeldItemView heldItemView;
 
         private Animator animator;
         private int overlayLayer;
         private int actionsLayer;
         private int holsterLayer;
+        private bool holdingItem;
 
         public Weapon Weapon { get; private set; }
 
@@ -43,6 +49,9 @@ namespace RUSH.Players
 
         public void SetWeapon(Weapon weapon)
         {
+            holdingItem = false;
+            if (heldItemView != null)
+                heldItemView.Clear();
             Weapon = weapon;
             SetVisible(weapon != null);
 
@@ -54,13 +63,39 @@ namespace RUSH.Players
             CacheLayers();
         }
 
+        public void SetItem(ItemDefinition item)
+        {
+            Weapon = null;
+            holdingItem = itemController != null && heldItemView != null && heldItemView.Show(item);
+            SetVisible(holdingItem);
+            if (!holdingItem)
+                return;
+
+            animator.runtimeAnimatorController = itemController;
+            animator.Rebind();
+            animator.Play(ItemEquipState, 0, 0f);
+        }
+
+        public bool PlayItemUse()
+        {
+            if (!holdingItem)
+                return false;
+            animator.CrossFadeInFixedTime(ItemUseState, .07f, 0, 0f);
+            return true;
+        }
+
         public void UpdateLocomotion(float movement, bool running, bool aiming)
         {
+            if (Weapon == null && !holdingItem)
+                return;
+
             float deltaTime = Time.deltaTime;
             animator.SetFloat(MovementParameter, movement, locomotionDamping, deltaTime);
+            animator.SetBool(RunningParameter, running);
+            if (holdingItem)
+                return;
             animator.SetFloat(AimingParameter, aiming ? 1f : 0f, aimingDamping, deltaTime);
             animator.SetBool(AimParameter, aiming);
-            animator.SetBool(RunningParameter, running);
         }
 
         public void PlayFire() => animator.CrossFade(FireState, fireTransition, overlayLayer, 0f);

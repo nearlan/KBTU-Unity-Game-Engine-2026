@@ -12,12 +12,20 @@ namespace RUSH.Items
         [SerializeField] private Vector2Int size = Vector2Int.one;
         [SerializeField] private ItemPickup worldPrefab;
 
+        [Header("Held view")]
+        [SerializeField] private GameObject heldModel;
+        [SerializeField] private Vector3 heldRotation;
+        [SerializeField] private Vector3 heldOffset;
+
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public string Description => description;
         public Sprite Icon => icon;
         public int MaxStack => Mathf.Max(1, maxStack);
         public Vector2Int Size => Vector2Int.Max(size, Vector2Int.one);
         public ItemPickup WorldPrefab => worldPrefab;
+        public GameObject HeldModel => heldModel != null ? heldModel : worldPrefab != null ? worldPrefab.gameObject : null;
+        public Vector3 HeldRotation => heldRotation;
+        public Vector3 HeldOffset => heldOffset;
 
         public virtual bool IsUsable => false;
 
