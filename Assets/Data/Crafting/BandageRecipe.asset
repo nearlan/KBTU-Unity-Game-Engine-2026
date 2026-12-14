@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 78dd9bfe204d52743958ec45e66930aa, type: 3}
   m_Name: BandageRecipe
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.CraftingRecipe
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Crafting.CraftingRecipe
   result:
     definition: {fileID: 11400000, guid: 4135e9b56110aac41852e1a79f71e9e8, type: 2}
     count: 1

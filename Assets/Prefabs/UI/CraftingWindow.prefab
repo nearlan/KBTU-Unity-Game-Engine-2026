@@ -124,7 +124,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 38f5396435659804ab5ffb9987ac1820, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.UI.CraftingWindow
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.UI.Crafting.CraftingWindow
   panel: {fileID: 988530152430917173}
   recipeList: {fileID: 3469490843075414554}
   recipeTemplate: {fileID: 3203539225273990785}

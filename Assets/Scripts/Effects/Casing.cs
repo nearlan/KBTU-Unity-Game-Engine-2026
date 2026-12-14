@@ -1,4 +1,4 @@
-using RUSH.Core;
+using RUSH.Core.Utilities;
 using UnityEngine;
 
 namespace RUSH.Effects

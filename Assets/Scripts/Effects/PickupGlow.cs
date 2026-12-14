@@ -1,5 +1,5 @@
 using RUSH.Items;
-using RUSH.Weapons;
+using RUSH.Weapons.Common;
 using UnityEngine;
 
 namespace RUSH.Effects
@@ -38,7 +38,6 @@ namespace RUSH.Effects
                 if (Vector3.Dot(view.forward, offset) <= 0f)
                     continue;
 
-                // Fade at the edge of pickup range. Keep the halo behind the item's visible faces.
                 float distance = Vector3.Distance(view.position, bounds.ClosestPoint(view.position));
                 float fade = Mathf.InverseLerp(range, range * 0.8f, distance);
                 if (fade <= 0f)

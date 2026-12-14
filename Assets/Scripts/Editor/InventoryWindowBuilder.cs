@@ -1,22 +1,21 @@
-using RUSH.Core;
-using RUSH.Items;
-using RUSH.Players;
-using RUSH.UI;
+using RUSH.Core.Combat;
+using RUSH.Items.Inventory;
+using RUSH.Players.Interaction;
+using RUSH.Players.Movement;
+using RUSH.UI.Inventory;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace RUSH.EditorTools
+namespace RUSH.Editor
 {
     public static class InventoryWindowBuilder
     {
-        private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
         private const string WindowName = "InventoryWindow";
-        private const string SyntyRoot = "Assets/Packages/Synty/InterfaceApocalypseHUD/";
-        private const string HudSprites = SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
-        private const string Fonts = SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
-        private const string EmptyItemIcon = SyntyRoot + "Sprites/Icons_Inventory/ICON_Apocalpyse_Inventory_Backpack_01.png";
+        private const string HudSprites = HudPrefab.SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
+        private const string Fonts = HudPrefab.SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
+        private const string EmptyItemIcon = HudPrefab.SyntyRoot + "Sprites/Icons_Inventory/ICON_Apocalpyse_Inventory_Backpack_01.png";
 
         private const float CellSize = 104f;
         private const float CellSpacing = 10f;
@@ -47,18 +46,8 @@ namespace RUSH.EditorTools
         [MenuItem("Tools/RUSH/Build Inventory Window")]
         public static void BuildInPlayerPrefab()
         {
-            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
-            try
-            {
-                Build(root);
-                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-            }
-            finally
-            {
-                PrefabUtility.UnloadPrefabContents(root);
-            }
-
-            Debug.Log("[InventoryWindowBuilder] Inventory window rebuilt in " + PlayerPrefabPath);
+            HudPrefab.Edit(root => Build(root));
+            Debug.Log("[InventoryWindowBuilder] Inventory window rebuilt in " + HudPrefab.PlayerPath);
         }
 
         public static InventoryWindow Build(GameObject playerRoot)
