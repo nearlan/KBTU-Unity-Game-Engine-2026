@@ -3785,6 +3785,12 @@ MonoBehaviour:
   fireTransition: 0.05
   itemController: {fileID: 9100000, guid: 6b4fd0d767662934baa53f1b7d8bd4c0, type: 2}
   heldItemView: {fileID: 1364326912213717959}
+  carryPose:
+    controller: {fileID: 9100000, guid: 11ebb30b2d24e6d41913e1a1b97b0b4b, type: 2}
+    leftHand: {fileID: 194799167758306126}
+    rightHand: {fileID: 7149514386331083791}
+    liftDuration: 0.34
+    lowerDuration: 0.22
 --- !u!114 &1326565625104958024
 MonoBehaviour:
   m_ObjectHideFlags: 0

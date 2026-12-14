@@ -53,6 +53,9 @@ namespace RUSH.Effects
         {
             Rigidbody body = candidate.attachedRigidbody;
             GameObject owner = body != null ? body.gameObject : candidate.gameObject;
+            if (owner.TryGetComponent(out LargeItem large))
+                return large.isActiveAndEnabled && !large.IsHeld;
+
             if (owner.TryGetComponent(out ItemPickup item))
                 return item.isActiveAndEnabled && item.Definition != null && item.Count > 0;
 

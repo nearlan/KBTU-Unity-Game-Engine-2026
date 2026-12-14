@@ -1,5 +1,6 @@
 using RUSH.Core.Interfaces;
 using RUSH.Items.Definitions;
+using RUSH.Players.Interaction;
 using ItemInventory = RUSH.Items.Inventory.Inventory;
 using UnityEngine;
 
@@ -33,6 +34,9 @@ namespace RUSH.Items
         public bool Interact(GameObject interactor)
         {
             if (definition == null || interactor == null || !interactor.TryGetComponent(out ItemInventory inventory))
+                return false;
+
+            if (interactor.TryGetComponent(out PlayerWeaponHandler handler) && handler.IsCarrying)
                 return false;
 
             int left = inventory.Add(definition, count);

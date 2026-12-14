@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RUSH.Core.Interfaces;
 using RUSH.Core.Utilities;
 using RUSH.Effects;
+using RUSH.Items;
 using RUSH.Items.Definitions;
 using RUSH.Items.Inventory;
 using RUSH.Players.Animation;
@@ -44,6 +45,9 @@ namespace RUSH.Players.Interaction
 
         private readonly List<InventoryItem> orderedHands = new();
         private InventoryItem selected;
+        private InventoryItem stowed;
+        private LargeItem carried;
+        private bool inputBlocked;
         private int equippedLayer;
         private int worldLayer;
         private bool isReloading;
@@ -58,7 +62,13 @@ namespace RUSH.Players.Interaction
         public Inventory Hands => hands;
         public InventoryItem SelectedItem => selected;
         public Weapon CurrentWeapon => selected?.Instance as Weapon;
-        public bool InputBlocked { get; set; }
+        public bool IsCarrying => carried is not null;
+        public bool InputBlocked
+        {
+            get => inputBlocked || IsCarrying;
+            set => inputBlocked = value;
+        }
+
         public bool IsAiming { get; private set; }
         public bool IsBusy => isReloading || isInspecting || pendingItemUse != null;
         public bool IsFiring => CurrentWeapon != null && !InputBlocked && input.AttackHeld && CurrentWeapon.HasAmmunition;
@@ -93,6 +103,8 @@ namespace RUSH.Players.Interaction
             animationEvents.InspectEnded -= HandleInspectEnded;
             animationEvents.HeldItemUsed -= HandleHeldItemUsed;
             hands.Changed -= HandleHandsChanged;
+            if (IsCarrying)
+                EndCarry();
             pendingItemUse = null;
             IsAiming = false;
         }
@@ -109,6 +121,13 @@ namespace RUSH.Players.Interaction
 
         private void Update()
         {
+            if (IsCarrying)
+            {
+                if (input.DropPressed)
+                    arms.CarryPose.Lower();
+                return;
+            }
+
             if (InputBlocked)
             {
                 IsAiming = false;
@@ -147,12 +166,53 @@ namespace RUSH.Players.Interaction
 
         private void LateUpdate()
         {
+            if (IsCarrying)
+            {
+                if (carried == null || !carried.isActiveAndEnabled ||
+                    arms.CarryPose.Animate(carried, viewCamera.transform, transform))
+                    EndCarry();
+                return;
+            }
+
             pickupGlow.Draw(viewCamera, pickupRange + pickupRadius, pickupMask);
+        }
+
+        public bool TryCarry(LargeItem item)
+        {
+            if (!isActiveAndEnabled || InputBlocked || item == null || !arms.CarryPose.IsConfigured ||
+                !item.TryLift(equippedLayer))
+                return false;
+
+            Holster(CurrentWeapon);
+            ResetActionState();
+            stowed = selected;
+            selected = null;
+            carried = item;
+            arms.BeginCarry();
+            SelectionChanged?.Invoke();
+            return true;
+        }
+
+        private void EndCarry()
+        {
+            if (carried != null)
+                carried.Release(transform, viewCamera.transform.position.y - transform.position.y);
+
+            carried = null;
+            InventoryItem previous = stowed;
+            stowed = null;
+            if (previous != null && hands.Contains(previous))
+                Select(previous);
+            else
+            {
+                arms.SetWeapon(null);
+                HandleHandsChanged();
+            }
         }
 
         public void Select(InventoryItem item, bool inspect = false)
         {
-            if (item == null || item == selected || !hands.Contains(item))
+            if (IsCarrying || item == null || item == selected || !hands.Contains(item))
                 return;
 
             Holster(CurrentWeapon);
@@ -173,7 +233,7 @@ namespace RUSH.Players.Interaction
 
         public bool MoveToHands(Inventory source, InventoryItem item)
         {
-            if (source == null || source == hands || item == null)
+            if (IsCarrying || source == null || source == hands || item == null)
                 return false;
 
             foreach (InventoryItem target in hands.Items)
@@ -216,7 +276,7 @@ namespace RUSH.Players.Interaction
 
         public bool DropItem(Inventory source, InventoryItem item)
         {
-            if (source == null || item == null)
+            if (IsCarrying || source == null || item == null)
                 return false;
 
             if (item.Instance is not Weapon weapon)
@@ -266,6 +326,9 @@ namespace RUSH.Players.Interaction
 
         private void HandleHandsChanged()
         {
+            if (IsCarrying)
+                return;
+
             if (selected != null && !hands.Contains(selected))
             {
                 Weapon weapon = selected.Instance as Weapon;

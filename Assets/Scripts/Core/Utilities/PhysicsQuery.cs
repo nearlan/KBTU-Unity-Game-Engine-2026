@@ -18,6 +18,14 @@ namespace RUSH.Core.Utilities
             return FindClosest(count, ignored, out hit);
         }
 
+        public static bool BoxCast(Vector3 origin, Vector3 halfSize, Quaternion rotation, Vector3 direction,
+            float distance, Transform ignored, out RaycastHit hit)
+        {
+            int count = Physics.BoxCastNonAlloc(origin, halfSize, direction, Buffer, rotation, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            return FindClosest(count, ignored, out hit);
+        }
+
         private static bool FindClosest(int count, Transform ignored, out RaycastHit closest)
         {
             closest = default;

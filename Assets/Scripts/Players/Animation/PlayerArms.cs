@@ -32,14 +32,17 @@ namespace RUSH.Players.Animation
         [SerializeField, Min(0f)] private float reloadStageTransition = 0.06f;
         [SerializeField] private RuntimeAnimatorController itemController;
         [SerializeField] private HeldItemView heldItemView;
+        [SerializeField] private TwoHandCarryPose carryPose = new();
 
         private Animator animator;
         private int overlayLayer;
         private int actionsLayer;
         private int holsterLayer;
         private bool holdingItem;
+        private bool carrying;
 
         public Weapon Weapon { get; private set; }
+        public TwoHandCarryPose CarryPose => carryPose;
 
         private void Awake()
         {
@@ -49,6 +52,7 @@ namespace RUSH.Players.Animation
 
         public void SetWeapon(Weapon weapon)
         {
+            carrying = false;
             holdingItem = false;
             if (heldItemView != null)
                 heldItemView.Clear();
@@ -63,8 +67,17 @@ namespace RUSH.Players.Animation
             CacheLayers();
         }
 
+        public void BeginCarry()
+        {
+            SetWeapon(null);
+            carrying = true;
+            carryPose.Begin(animator);
+            SetVisible(true);
+        }
+
         public void SetItem(ItemDefinition item)
         {
+            carrying = false;
             Weapon = null;
             holdingItem = itemController != null && heldItemView != null && heldItemView.Show(item);
             SetVisible(holdingItem);
@@ -86,6 +99,12 @@ namespace RUSH.Players.Animation
 
         public void UpdateLocomotion(float movement, bool running, bool aiming)
         {
+            if (carrying)
+            {
+                carryPose.UpdateMovement(movement, running);
+                return;
+            }
+
             if (Weapon == null && !holdingItem)
                 return;
 
