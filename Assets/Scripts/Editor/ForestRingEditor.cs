@@ -4,10 +4,10 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-namespace RUSH.EditorTools
+namespace RUSH.Editor
 {
     [CustomEditor(typeof(ForestRing))]
-    public class ForestRingEditor : Editor
+    public class ForestRingEditor : UnityEditor.Editor
     {
         private const StaticEditorFlags StaticFlags =
             StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ContributeGI;

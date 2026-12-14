@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using RUSH.WormSwarm;
+using RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace RUSH.EditorTools
+namespace RUSH.Editor
 {
     public class SDFBakerWindow : EditorWindow
     {
@@ -328,7 +328,7 @@ namespace RUSH.EditorTools
         {
             string scenePath = volume.gameObject.scene.path;
             string folder = string.IsNullOrEmpty(scenePath)
-                ? "Assets/Data/WormSwarm"
+                ? "Assets/Data/Enemies/WormSwarm"
                 : Path.Combine(Path.GetDirectoryName(scenePath) ?? "Assets", Path.GetFileNameWithoutExtension(scenePath)).Replace('\\', '/');
 
             if (!AssetDatabase.IsValidFolder(folder))

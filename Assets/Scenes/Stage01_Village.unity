@@ -78731,7 +78731,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 73564c365d6f0294880f333ac50f52c9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Level.BlockoutForest
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Level.ForestRing
   mapSize: 250
   playAreaSize: 170
   playAreaMargin: 3

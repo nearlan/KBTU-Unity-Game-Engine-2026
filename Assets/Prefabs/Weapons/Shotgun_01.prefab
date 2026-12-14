@@ -118,7 +118,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: acd1d7154d201e040992bfde43d2ee26, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Firearm
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Firearms.Firearm
   itemDefinition: {fileID: 11400000, guid: dd43e3f110a42974cae2908295c10524, type: 2}
   armsController: {fileID: 22100000, guid: f68be97ba6b32324e8ecd628d7c1c7d0, type: 2}
   gripPosition: {x: 0.0000000064865735, y: 0.00000000100923, z: 0.000000013117384}
@@ -326,7 +326,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53a84174d27f2ee4b97a060523cb63cc, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.MuzzleFlash
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Effects.MuzzleFlash
   particlesPrefab: {fileID: 1778426596711909015, guid: 00ce255d333c57947940079d4f049784, type: 3}
   particleCount: 9
   lightPrefab: {fileID: 5648082319180079035, guid: 76038177f833cd549908984de5e74c45, type: 3}

@@ -1,21 +1,21 @@
-using RUSH.Core;
-using RUSH.Items;
-using RUSH.Players;
-using RUSH.UI;
+using RUSH.Core.Combat;
+using RUSH.Items.Inventory;
+using RUSH.Players.Interaction;
+using RUSH.Players.Movement;
+using RUSH.UI.Inventory;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace RUSH.EditorTools
+namespace RUSH.Editor
 {
     public static class InventoryWindowBuilder
     {
-        private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
         private const string WindowName = "InventoryWindow";
-        private const string SyntyRoot = "Assets/Packages/Synty/InterfaceApocalypseHUD/";
-        private const string HudSprites = SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
-        private const string Fonts = SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
+        private const string HudSprites = HudPrefab.SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
+        private const string Fonts = HudPrefab.SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
+        private const string EmptyItemIcon = HudPrefab.SyntyRoot + "Sprites/Icons_Inventory/ICON_Apocalpyse_Inventory_Backpack_01.png";
 
         private const float CellSize = 104f;
         private const float CellSpacing = 10f;
@@ -23,6 +23,9 @@ namespace RUSH.EditorTools
         private const float Margin = 60f;
         private const float ColumnGap = 50f;
         private const float ContentTop = 170f;
+        private const float DetailsWidth = 328f;
+        private const float DetailsHeight = 490f;
+        private const float DetailsTop = ContentTop - 45f;
 
         private static readonly Color PanelColor = new(0.07f, 0.08f, 0.07f, 0.94f);
         private static readonly Color DimColor = new(0f, 0f, 0f, 0.55f);
@@ -32,6 +35,7 @@ namespace RUSH.EditorTools
         private static readonly Color InvalidColor = new(0.6f, 0.18f, 0.15f, 0.95f);
         private static readonly Color HighlightColor = new(1f, 1f, 1f, 0.14f);
         private static readonly Color AccentColor = new(0.96f, 0.78f, 0.25f, 1f);
+        private static readonly Color InspectionColor = new(0.79f, 0.83f, 0.73f, 1f);
         private static readonly Color TextColor = new(0.92f, 0.9f, 0.85f, 1f);
         private static readonly Color MutedTextColor = new(0.92f, 0.9f, 0.85f, 0.55f);
 
@@ -42,18 +46,8 @@ namespace RUSH.EditorTools
         [MenuItem("Tools/RUSH/Build Inventory Window")]
         public static void BuildInPlayerPrefab()
         {
-            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
-            try
-            {
-                Build(root);
-                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-            }
-            finally
-            {
-                PrefabUtility.UnloadPrefabContents(root);
-            }
-
-            Debug.Log("[InventoryWindowBuilder] Inventory window rebuilt in " + PlayerPrefabPath);
+            HudPrefab.Edit(root => Build(root));
+            Debug.Log("[InventoryWindowBuilder] Inventory window rebuilt in " + HudPrefab.PlayerPath);
         }
 
         public static InventoryWindow Build(GameObject playerRoot)
@@ -136,7 +130,112 @@ namespace RUSH.EditorTools
             SetArray(so.FindProperty("handGrids"), handGrids);
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            AddItemDetails(view);
             return view;
+        }
+
+        internal static void AddItemDetails(InventoryWindow view)
+        {
+            SerializedObject window = new(view);
+            SerializedProperty detailsProperty = window.FindProperty("details");
+            if (detailsProperty.objectReferenceValue != null)
+                return;
+
+            var panel = (RectTransform)window.FindProperty("panel").objectReferenceValue;
+            var grid = (InventoryGridView)window.FindProperty("backpackGrid").objectReferenceValue;
+            var gridRect = (RectTransform)grid.transform;
+            float detailsLeft = gridRect.anchoredPosition.x + gridRect.sizeDelta.x + ColumnGap;
+            float panelWidth = detailsLeft + DetailsWidth + Margin;
+            panel.sizeDelta = new Vector2(panelWidth, Mathf.Max(panel.sizeDelta.y, DetailsTop + DetailsHeight + Margin));
+            var divider = (RectTransform)panel.Find("Divider");
+            divider.sizeDelta = new Vector2(panelWidth - 2f * Margin, divider.sizeDelta.y);
+
+            Image card = CreateImage("ItemDetails", panel, LoadSprite("Box_Large_02"), CellColor, 2f);
+            Place(card.rectTransform, new Vector2(detailsLeft, -DetailsTop), new Vector2(DetailsWidth, DetailsHeight));
+            Image empty = CreateImage("EmptyIcon", card.transform, LoadSpriteAtPath(EmptyItemIcon), MutedTextColor);
+            empty.rectTransform.sizeDelta = new Vector2(102f, 102f);
+            empty.preserveAspect = true;
+            empty.raycastTarget = false;
+            RectTransform content = CreateRect("Content", card.transform);
+            Stretch(content);
+
+            const float padding = 19f;
+            const float contentWidth = DetailsWidth - 2f * padding;
+            Image preview = CreateImage("Preview", content, LoadSprite("Box_Medium_02"), PanelColor, 2f);
+            Place(preview.rectTransform, new Vector2(padding, -18f), new Vector2(contentWidth, 150f));
+            Image icon = CreateImage("ItemIcon", preview.transform, null, Color.white);
+            Stretch(icon.rectTransform, 14f);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            TMP_Text quantity = CreateText("ItemQuantity", preview.transform, "", "Bold", 24f, TextColor,
+                TextAlignmentOptions.BottomRight);
+            Stretch(quantity.rectTransform, 10f);
+
+            TMP_Text itemName = CreateText("ItemName", content, "", "Bold", 33f, TextColor, TextAlignmentOptions.MidlineLeft);
+            Place(itemName.rectTransform, new Vector2(padding, -178f), new Vector2(contentWidth, 61f));
+            itemName.textWrappingMode = TextWrappingModes.Normal;
+            itemName.overflowMode = TextOverflowModes.Ellipsis;
+            itemName.richText = false;
+            TMP_Text description = CreateText("ItemDescription", content, "", "Body", 24f, TextColor, TextAlignmentOptions.TopLeft);
+            Place(description.rectTransform, new Vector2(padding, -243f), new Vector2(contentWidth, 82f));
+            description.textWrappingMode = TextWrappingModes.Normal;
+            description.overflowMode = TextOverflowModes.Ellipsis;
+            description.richText = false;
+
+            RectTransform actions = CreateRect("ItemActions", content);
+            Place(actions, new Vector2(padding, -329f), new Vector2(contentWidth, 96f));
+            VerticalLayoutGroup layout = actions.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            Button use = CreateAction("UseItem", "Использовать", actions, AccentColor, PanelColor);
+            Button drop = CreateAction("DropItem", "Выбросить", actions, ItemColor, TextColor);
+            TMP_Text feedback = CreateText("ItemFeedback", content, "", "Body", 22f, AccentColor, TextAlignmentOptions.TopLeft);
+            Place(feedback.rectTransform, new Vector2(padding, -433f), new Vector2(contentWidth, 42f));
+            feedback.textWrappingMode = TextWrappingModes.Normal;
+
+            InventoryItemDetails details = card.gameObject.AddComponent<InventoryItemDetails>();
+            SerializedObject detailsView = new(details);
+            detailsView.FindProperty("emptyPrompt").objectReferenceValue = empty.gameObject;
+            detailsView.FindProperty("content").objectReferenceValue = content.gameObject;
+            detailsView.FindProperty("icon").objectReferenceValue = icon;
+            detailsView.FindProperty("itemName").objectReferenceValue = itemName;
+            detailsView.FindProperty("description").objectReferenceValue = description;
+            detailsView.FindProperty("quantity").objectReferenceValue = quantity;
+            detailsView.FindProperty("feedback").objectReferenceValue = feedback;
+            detailsView.FindProperty("useButton").objectReferenceValue = use;
+            detailsView.FindProperty("dropButton").objectReferenceValue = drop;
+            detailsView.ApplyModifiedPropertiesWithoutUndo();
+            content.gameObject.SetActive(false);
+            detailsProperty.objectReferenceValue = details;
+            window.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform template = view.transform.Find("ItemTemplate");
+            Image inspected = CreateImage("Inspected", template, LoadSprite("Frame_Large_06"), InspectionColor, 2.5f);
+            Stretch(inspected.rectTransform, 2f);
+            inspected.raycastTarget = false;
+            inspected.gameObject.SetActive(false);
+            SerializedObject itemView = new(template.GetComponent<InventoryItemView>());
+            itemView.FindProperty("inspectedMarker").objectReferenceValue = inspected.gameObject;
+            itemView.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Button CreateAction(string name, string label, Transform parent, Color background, Color textColor)
+        {
+            Image image = CreateImage(name, parent, LoadSprite("Box_Medium_02"), background, 2.5f);
+            image.gameObject.AddComponent<LayoutElement>().preferredHeight = 42f;
+            Button button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            ColorBlock colors = button.colors;
+            colors.colorMultiplier = 1.1f;
+            colors.normalColor = new Color(.91f, .91f, .91f);
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(.72f, .72f, .72f);
+            button.colors = colors;
+            TMP_Text text = CreateText("Label", image.transform, label, "Bold", 25f, textColor, TextAlignmentOptions.Center);
+            Stretch(text.rectTransform, 4f);
+            return button;
         }
 
         private static InventoryGridView CreateGrid(string name, Transform parent, InventoryGridKind kind, int rowOffset,
@@ -267,7 +366,11 @@ namespace RUSH.EditorTools
 
         private static Sprite LoadSprite(string name)
         {
-            string path = HudSprites + name + ".png";
+            return LoadSpriteAtPath(HudSprites + name + ".png");
+        }
+
+        private static Sprite LoadSpriteAtPath(string path)
+        {
             foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
             {
                 if (asset is Sprite sprite)
