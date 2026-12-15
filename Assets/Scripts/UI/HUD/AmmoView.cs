@@ -1,9 +1,7 @@
 using RUSH.Players.Interaction;
-using RUSH.Weapons.Common;
-using RUSH.Weapons.Firearms;
+using RUSH.Weapons;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace RUSH.UI.HUD
@@ -14,7 +12,6 @@ namespace RUSH.UI.HUD
         [SerializeField] private PlayerWeaponHandler weaponHandler;
         [SerializeField] private Image weaponIcon;
         [SerializeField] private TMP_Text ammunitionLabel;
-        [FormerlySerializedAs("magazineLabel")]
         [SerializeField] private TMP_Text reserveLabel;
         [SerializeField] private string unlimitedReserveText = "--";
         [SerializeField, Min(0f)] private float fadeSpeed = 8f;
@@ -43,8 +40,8 @@ namespace RUSH.UI.HUD
                     weaponIcon.sprite = weapon.HudIcon;
             }
 
-            if (weapon is Firearm firearm)
-                SetCounts(firearm.Ammunition, weaponHandler.HasUnlimitedAmmunition ? int.MaxValue : weaponHandler.ReserveAmmunition);
+            if (weapon != null)
+                SetCounts(weapon.Ammunition, weaponHandler.HasUnlimitedAmmunition ? int.MaxValue : weaponHandler.ReserveAmmunition);
 
             float target = weapon != null ? 1f : 0f;
             canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, target, fadeSpeed * Time.deltaTime);

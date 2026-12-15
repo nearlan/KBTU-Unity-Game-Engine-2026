@@ -69,7 +69,6 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
         public Vector3 LastKnownTarget { get; private set; }
         public float ClosestDistance { get; private set; } = float.MaxValue;
         public int Leaps { get; private set; }
-        public Vector3 TargetVelocity => targetVelocity;
         public bool HasEngulfTarget { get; private set; }
         public Vector3 EngulfStart { get; private set; }
         public Vector3 EngulfEnd { get; private set; }

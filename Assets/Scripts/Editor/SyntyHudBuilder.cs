@@ -4,7 +4,7 @@ using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
 using RUSH.UI.HUD;
 using RUSH.UI.Menus;
-using RUSH.Weapons.Common;
+using RUSH.Weapons;
 using TMPro;
 using UnityEditor;
 using UnityEngine;

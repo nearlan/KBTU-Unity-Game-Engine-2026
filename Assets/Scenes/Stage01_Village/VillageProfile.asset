@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15309171697cfde4bbbf8ec823a8c52e, type: 3}
+  m_Name: VillageProfile
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Level.WorldProfile
+  size: 500
+  relief: 17
+  pathWidth: 4
+  terrainMaterial: {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
+  forest: {fileID: 8574412962073106934, guid: 5e4276a7f8ae36043a85f790c3eb8bf4, type: 2}
+  meadow: {fileID: 8574412962073106934, guid: 39447f31df28ebe41a467e7717c03339, type: 2}
+  earth: {fileID: 8574412962073106934, guid: fbaf14d7b47408946a0ba41aceccca86, type: 2}
+  stone: {fileID: 8574412962073106934, guid: 794e2bed019c8bc4fb1ab439385f5650, type: 2}
+  woodlandMaterial: {fileID: 2100000, guid: f7aed13f577df014c9bbf9bc85304b21, type: 2}
+  treeSpacing: 4.3
+  groundCover: 0.68
+  rockDensity: 0.25
+  pine: {fileID: 8905127484873823012, guid: 7284b65e98a4289839c6596334a68a62, type: 3}
+  oak: {fileID: 1085814879862091863, guid: 607d09893c338d4d3579bdd08c5886b1, type: 3}
+  birch: {fileID: 5287336088561564429, guid: 35232f0bea971cf93707df29b629e9f3, type: 3}
+  stump: {fileID: 6909040565601619065, guid: 345a6f9426c2fc88b39d10bafb014779, type: 3}
+  bush: {fileID: 2094015727842348887, guid: 438c2d5f9d43149bd0b4b2f47b2f0711, type: 3}
+  fern: {fileID: 6657837766116624323, guid: 4b05b17d9d76e72dadcecf37321f2ad8, type: 3}
+  grass: {fileID: 6363240080614183310, guid: 335a3b67d309c725959c8e9c93dacdfd, type: 3}
+  tallGrass: {fileID: 1133467905116855299, guid: 2368b858f536961b383be760247038da, type: 3}
+  mushrooms: {fileID: 8313202600463573238, guid: 9341d72816e07d680558f2bf4903f422, type: 3}
+  boulders: {fileID: 9189346037956436069, guid: 47e2f07055f4dbb8af94316135b575cf, type: 3}
+  cottage: {fileID: 1300767655710953122, guid: b740405aebf521f38d92aef159655a1f, type: 3}
+  shed: {fileID: 5745045317819251380, guid: 5cfeb45a6876274a07d21de58fec7070, type: 3}
+  fence: {fileID: 2298907303113599648, guid: a45d233fe264dc37bacb61b699c4484f, type: 3}
+  cart: {fileID: 4025587193337404812, guid: 5b2c6b9526b24b55c93e7c6c96438ea4, type: 3}
+  crate: {fileID: 1300859159579250504, guid: ae429422356c20584f2b6a223c6d8622, type: 3}
+  barrel: {fileID: 5285559778268171331, guid: 87ba1854e5232bc647e262201625bcb6, type: 3}
+  logs: {fileID: 3055573314237354921, guid: 5616290a5f8626769824f09b7063418e, type: 3}
+  bench: {fileID: 9081113995567860775, guid: c452a559d35dc322731d69fd5d9910a0, type: 3}
+  sign: {fileID: 4871188362229707673, guid: c5963037058e9d09b55b3cb4758e2f9f, type: 3}
+  lamp: {fileID: 5977824321869310646, guid: 7ed614ea1bbf2523b0d9c4b0b1c699f0, type: 3}
+  campfire: {fileID: 6430434102481886090, guid: 163e2a5f46aa09d6dea6427c256bb167, type: 3}
+  coffin: {fileID: 2650156043005772080, guid: 984038f001ce44cd0a35f5525ffa4a1c, type: 3}
+  wheelchair: {fileID: 3122748357119037045, guid: 6e1759554be924dd8b8dd44943c80b5c, type: 3}
+  television: {fileID: 8754064443084123801, guid: 4c0db0aee9b524e0e9ef23116fa841bf, type: 3}
+  chair: {fileID: 5998118907536415196, guid: 72f21cfe3259b4e479a771a41a7f1fa3, type: 3}
+  supplies: {fileID: 11400000, guid: 321918bbb9692a94da4241f93324f466, type: 2}
+  zombie: {fileID: 5536775032722029881, guid: 00173549bd061a845b86fe419d82963a, type: 3}
+  zombiesPerSite: 3
+  zombieSpread: 6
+  forestDistance: 155
+  detailDistance: 48

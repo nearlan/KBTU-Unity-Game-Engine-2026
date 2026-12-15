@@ -16,12 +16,13 @@ namespace RUSH.Items
         public ItemDefinition Definition => definition;
         public int Count => count;
 
-        public static ItemPickup Spawn(ItemStack stack, Vector3 position, Quaternion rotation, Vector3 velocity)
+        public static ItemPickup Spawn(ItemStack stack, Vector3 position, Quaternion rotation, Vector3 velocity,
+            Transform parent = null)
         {
             if (stack.IsEmpty || stack.Definition.WorldPrefab == null)
                 return null;
 
-            ItemPickup pickup = Instantiate(stack.Definition.WorldPrefab, position, rotation);
+            ItemPickup pickup = Instantiate(stack.Definition.WorldPrefab, position, rotation, parent);
             pickup.definition = stack.Definition;
             pickup.count = stack.Count;
 

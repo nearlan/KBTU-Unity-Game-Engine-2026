@@ -44,36 +44,18 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
         [SerializeField, Min(0.1f)] private float minDistance = 2.5f;
         [SerializeField, Min(1f)] private float maxDistance = 30f;
 
-        [System.NonSerialized] private WormSimulation simulation;
-        [System.NonSerialized] private SwarmHealth health;
-        [System.NonSerialized] private AudioSource[] crawlSources;
-        [System.NonSerialized] private float[] basePitches;
-        [System.NonSerialized] private float[] pitchSeeds;
-        [System.NonSerialized] private AudioSource[] deathSources;
-        [System.NonSerialized] private Vector3[] previousHeads;
-        [System.NonSerialized] private Vector3[] groupSums;
-        [System.NonSerialized] private float[] groupSpeeds;
-        [System.NonSerialized] private int[] groupCounts;
-        [System.NonSerialized] private int nextDeathVoice;
-        [System.NonSerialized] private float lastDeathTime = float.NegativeInfinity;
-
-        public int PlayingCrawlEmitters
-        {
-            get
-            {
-                int playing = 0;
-                if (crawlSources == null)
-                    return playing;
-
-                foreach (AudioSource source in crawlSources)
-                {
-                    if (source.isPlaying && source.volume > SilentVolume)
-                        playing++;
-                }
-
-                return playing;
-            }
-        }
+        private WormSimulation simulation;
+        private SwarmHealth health;
+        private AudioSource[] crawlSources;
+        private float[] basePitches;
+        private float[] pitchSeeds;
+        private AudioSource[] deathSources;
+        private Vector3[] previousHeads;
+        private Vector3[] groupSums;
+        private float[] groupSpeeds;
+        private int[] groupCounts;
+        private int nextDeathVoice;
+        private float lastDeathTime = float.NegativeInfinity;
 
         public void Bind(WormSimulation target, SwarmHealth targetHealth)
         {
@@ -254,9 +236,6 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             return source;
         }
 
-        private static float RandomIn(Vector2 range)
-        {
-            return Random.Range(Mathf.Min(range.x, range.y), Mathf.Max(range.x, range.y));
-        }
+        private static float RandomIn(Vector2 range) => Random.Range(range.x, range.y);
     }
 }

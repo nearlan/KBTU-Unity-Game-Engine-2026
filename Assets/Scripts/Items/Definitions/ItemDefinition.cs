@@ -29,15 +29,8 @@ namespace RUSH.Items.Definitions
 
         public virtual bool IsUsable => false;
 
-        public Vector2Int GetSize(bool rotated)
-        {
-            Vector2Int baseSize = Size;
-            return rotated ? new Vector2Int(baseSize.y, baseSize.x) : baseSize;
-        }
+        public Vector2Int GetSize(bool rotated) => rotated ? new Vector2Int(Size.y, Size.x) : Size;
 
-        public virtual bool Use(GameObject user)
-        {
-            return false;
-        }
+        public virtual bool Use(GameObject user) => false;
     }
 }

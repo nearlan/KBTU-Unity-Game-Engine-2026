@@ -20,6 +20,7 @@ namespace RUSH.Players.Animation
         private bool lowering;
 
         public bool IsConfigured => controller != null && leftHand != null && rightHand != null;
+        public bool IsLowering => lowering;
 
         public void Begin(Animator animator)
         {

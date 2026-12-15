@@ -5,21 +5,6 @@ namespace RUSH.Players.Interaction
 {
     public class PlayerInputReader : MonoBehaviour
     {
-        private const string MoveAction = "Move";
-        private const string LookAction = "Look";
-        private const string AttackAction = "Attack";
-        private const string AimAction = "Aim";
-        private const string ReloadAction = "Reload";
-        private const string DropAction = "Drop";
-        private const string InteractAction = "Interact";
-        private const string SprintAction = "Sprint";
-        private const string JumpAction = "Jump";
-        private const string CrouchAction = "Crouch";
-        private static readonly string[] HandActions = { "Hand1", "Hand2", "Hand3", "Hand4" };
-        private const string CycleWeaponAction = "CycleWeapon";
-        private const string InventoryAction = "Inventory";
-        private const string RotateItemAction = "RotateItem";
-
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private string actionMapName = "Player";
 
@@ -48,6 +33,7 @@ namespace RUSH.Players.Interaction
         public bool ReloadPressed => reload.WasPressedThisFrame();
         public bool DropPressed => drop.WasPressedThisFrame();
         public bool InteractPressed => interact.WasPressedThisFrame();
+        public bool InteractHeld => interact.IsPressed();
         public bool SprintHeld => sprint.IsPressed();
         public bool JumpPressed => jump.WasPressedThisFrame();
         public bool CrouchPressed => crouch.WasPressedThisFrame();
@@ -62,23 +48,23 @@ namespace RUSH.Players.Interaction
             InputActionAsset asset = actions != null ? actions : InputSystem.actions;
             actionMap = asset.FindActionMap(actionMapName, true);
 
-            move = actionMap.FindAction(MoveAction, true);
-            look = actionMap.FindAction(LookAction, true);
-            attack = actionMap.FindAction(AttackAction, true);
-            aim = actionMap.FindAction(AimAction, true);
-            reload = actionMap.FindAction(ReloadAction, true);
-            drop = actionMap.FindAction(DropAction, true);
-            interact = actionMap.FindAction(InteractAction, true);
-            sprint = actionMap.FindAction(SprintAction, true);
-            jump = actionMap.FindAction(JumpAction, true);
-            crouch = actionMap.FindAction(CrouchAction, true);
-            hands = new InputAction[HandActions.Length];
-            for (int i = 0; i < hands.Length; i++)
-                hands[i] = actionMap.FindAction(HandActions[i], true);
-            cycleWeapon = actionMap.FindAction(CycleWeaponAction, true);
-            inventory = actionMap.FindAction(InventoryAction, true);
-            rotateItem = actionMap.FindAction(RotateItemAction, true);
+            move = Find("Move");
+            look = Find("Look");
+            attack = Find("Attack");
+            aim = Find("Aim");
+            reload = Find("Reload");
+            drop = Find("Drop");
+            interact = Find("Interact");
+            sprint = Find("Sprint");
+            jump = Find("Jump");
+            crouch = Find("Crouch");
+            hands = new[] { Find("Hand1"), Find("Hand2"), Find("Hand3"), Find("Hand4") };
+            cycleWeapon = Find("CycleWeapon");
+            inventory = Find("Inventory");
+            rotateItem = Find("RotateItem");
         }
+
+        private InputAction Find(string actionName) => actionMap.FindAction(actionName, true);
 
         public bool HandSlotPressed(int index)
         {

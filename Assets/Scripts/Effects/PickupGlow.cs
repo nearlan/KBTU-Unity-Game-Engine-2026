@@ -1,5 +1,5 @@
 using RUSH.Items;
-using RUSH.Weapons.Common;
+using RUSH.Weapons;
 using UnityEngine;
 
 namespace RUSH.Effects

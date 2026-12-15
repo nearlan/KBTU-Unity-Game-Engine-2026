@@ -31,8 +31,6 @@ namespace RUSH.Players.Movement
         private float recoilReturnCooldown;
         private bool inputBlocked;
 
-        public Camera ViewCamera => viewCamera;
-
         public bool InputBlocked
         {
             get => inputBlocked;

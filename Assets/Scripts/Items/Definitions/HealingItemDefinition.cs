@@ -10,8 +10,6 @@ namespace RUSH.Items.Definitions
         [SerializeField] private AudioClip useClip;
         [SerializeField, Range(0f, 1f)] private float useVolume = 0.8f;
 
-        public float HealAmount => healAmount;
-
         public override bool IsUsable => true;
 
         public override bool Use(GameObject user)

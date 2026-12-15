@@ -1,4 +1,5 @@
 using RUSH.Core.Combat;
+using RUSH.Core.Utilities;
 using UnityEngine;
 
 namespace RUSH.UI.HUD
@@ -68,11 +69,8 @@ namespace RUSH.UI.HUD
 
         private void PlayDamageSound()
         {
-            if (audioSource == null || damageClips == null || damageClips.Length == 0)
-                return;
-
-            AudioClip clip = damageClips[Random.Range(0, damageClips.Length)];
-            if (clip != null)
+            AudioClip clip = damageClips.GetRandom();
+            if (audioSource != null && clip != null)
                 audioSource.PlayOneShot(clip, damageVolume);
         }
     }
