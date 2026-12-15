@@ -46,6 +46,8 @@ namespace RUSH.Enemies.Common
             if (enemyAudio != null)
                 enemyAudio.PlayDamage();
 
+            chaser.Alert();
+
             if (hitKnockback > 0f)
                 chaser.ApplyKnockback(damage.Direction * hitKnockback);
         }
