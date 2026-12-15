@@ -65,6 +65,20 @@ namespace RUSH.Players.Interaction
         public bool IsCarrying => carried is not null;
         public LargeItem CarriedItem => carried;
 
+        public bool InputBlocked
+        {
+            get => inputBlocked || IsCarrying;
+            set => inputBlocked = value;
+        }
+
+        public bool IsAiming { get; private set; }
+        public bool IsBusy => isReloading || isInspecting || pendingItemUse != null;
+        public bool IsFiring => CurrentWeapon != null && !InputBlocked && input.AttackHeld && CurrentWeapon.HasAmmunition;
+        public bool HasUnlimitedAmmunition => CurrentWeapon != null && CurrentWeapon.AmmoType == null;
+        public int ReserveAmmunition => CurrentWeapon != null ? AvailableRounds(CurrentWeapon) : 0;
+
+        private Ray AimRay => viewCamera.ViewportPointToRay(ScreenCenter);
+
         public Collider InteractionTarget()
         {
             if (!isActiveAndEnabled || inputBlocked || (IsCarrying && arms.CarryPose.IsLowering))
@@ -84,19 +98,6 @@ namespace RUSH.Players.Interaction
             EndCarry();
             return true;
         }
-        public bool InputBlocked
-        {
-            get => inputBlocked || IsCarrying;
-            set => inputBlocked = value;
-        }
-
-        public bool IsAiming { get; private set; }
-        public bool IsBusy => isReloading || isInspecting || pendingItemUse != null;
-        public bool IsFiring => CurrentWeapon != null && !InputBlocked && input.AttackHeld && CurrentWeapon.HasAmmunition;
-        public bool HasUnlimitedAmmunition => CurrentWeapon != null && CurrentWeapon.AmmoType == null;
-        public int ReserveAmmunition => CurrentWeapon != null ? AvailableRounds(CurrentWeapon) : 0;
-
-        private Ray AimRay => viewCamera.ViewportPointToRay(ScreenCenter);
 
         private void Awake()
         {
@@ -240,9 +241,7 @@ namespace RUSH.Players.Interaction
             selected = item;
 
             if (CurrentWeapon != null)
-            {
                 Draw(CurrentWeapon, inspect);
-            }
             else
             {
                 ResetActionState();
@@ -451,11 +450,11 @@ namespace RUSH.Players.Interaction
             StoreWeapon(weapon, true);
         }
 
-        private bool StoreWeapon(Weapon weapon, bool inspect)
+        private void StoreWeapon(Weapon weapon, bool inspect)
         {
             ItemDefinition definition = weapon.ItemDefinition;
             if (definition == null)
-                return false;
+                return;
 
             if (hands.TryFindSpace(definition, out Vector2Int handPosition, out _))
             {
@@ -464,15 +463,14 @@ namespace RUSH.Players.Interaction
                 hands.TryAddAt(definition, weapon, handPosition, false);
                 suppressAutoSelect = false;
                 Select(hands.GetAt(handPosition), inspect);
-                return true;
+                return;
             }
 
             if (inventory == null || !inventory.TryFindSpace(definition, out Vector2Int position, out bool rotated))
-                return false;
+                return;
 
             Attach(weapon);
             inventory.TryAddAt(definition, weapon, position, rotated);
-            return true;
         }
 
         private void Attach(Weapon weapon)
