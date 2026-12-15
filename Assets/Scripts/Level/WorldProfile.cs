@@ -1,3 +1,4 @@
+using RUSH.Enemies.Common;
 using UnityEngine;
 
 namespace RUSH.Level
@@ -23,6 +24,11 @@ namespace RUSH.Level
         public GameObject cottage, shed, fence, cart, crate, barrel, logs, bench, sign, lamp, campfire;
         public GameObject coffin, wheelchair, television, chair;
         public StageSupplies supplies;
+
+        [Header("Enemies")]
+        public Enemy zombie;
+        [Range(0, 10)] public int zombiesPerSite = 3;
+        [Range(2, 15)] public float zombieSpread = 6;
 
         [Header("Visibility")]
         [Range(90, 220)] public float forestDistance = 155;

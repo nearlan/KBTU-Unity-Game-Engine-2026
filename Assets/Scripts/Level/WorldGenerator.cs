@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RUSH.Enemies.Common;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
@@ -149,6 +150,8 @@ namespace RUSH.Level
                 loot.Populate();
                 Physics.SyncTransforms();
             }
+            if (Application.IsPlaying(gameObject))
+                SpawnZombies(Child("Enemies", root.transform), worldSeed);
             if (vegetation) scatter.Vegetation(worldSeed);
             batches = scatter.Batches;
             RenderPipelineManager.beginCameraRendering += batches.Draw;
@@ -166,6 +169,22 @@ namespace RUSH.Level
             Transform child = new GameObject(label).transform;
             child.SetParent(parent, false);
             return child;
+        }
+
+        void SpawnZombies(Transform parent, int worldSeed)
+        {
+            if (!profile.zombie) return;
+            var random = new System.Random(worldSeed ^ 52817);
+            foreach (var marker in enemySpawns)
+                for (int i = 0; i < profile.zombiesPerSite; i++)
+                {
+                    float angle = (float)random.NextDouble() * Mathf.PI * 2;
+                    float distance = 1.5f + (float)random.NextDouble() * profile.zombieSpread;
+                    Vector3 point = marker.position + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * distance;
+                    Quaternion facing = Quaternion.Euler(0, random.Next(360), 0);
+                    if (NavMesh.SamplePosition(point, out var hit, 2, NavMesh.AllAreas))
+                        Instantiate(profile.zombie, hit.position, facing, parent).name = $"Zombie - {marker.name[8..]}";
+                }
         }
 
         static void AddBorders(Transform parent, float half)
