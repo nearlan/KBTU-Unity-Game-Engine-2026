@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
+namespace RUSH.Level
+{
+    [ExecuteAlways, DefaultExecutionOrder(-1000)]
+    public sealed class WorldGenerator : MonoBehaviour
+    {
+        public WorldProfile profile;
+        public CharacterController player;
+        public int seed = 428591;
+        public bool randomizeOnPlay;
+        [Tooltip("Build the temporary preview automatically when this scene opens.")]
+        public bool preview = true;
+        [Header("Generated layers")]
+        public bool buildingsAndProps = true;
+        public bool forest = true;
+        public bool rocks = true;
+        public bool vegetation = true;
+        [Tooltip("Local XZ rectangles kept free of scattered trees, rocks and vegetation.")]
+        public Bounds[] keepClear = Array.Empty<Bounds>();
+
+        public Transform PlayerSpawn { get; private set; }
+        public IReadOnlyList<Transform> EnemySpawns => enemySpawns;
+        public IReadOnlyList<Vector3[]> Trails => trails;
+        public int ActiveSeed { get; private set; }
+        public int InstanceCount => batches?.Count ?? 0;
+        public Terrain Ground { get; private set; }
+        public bool Generated => root != null;
+
+        readonly List<Transform> enemySpawns = new();
+        readonly List<Vector3[]> trails = new();
+        GameObject root;
+        TerrainData data;
+        ForestBatches batches;
+        NavMeshData navData;
+        NavMeshDataInstance navInstance;
+
+        void OnEnable()
+        {
+            if (Application.IsPlaying(gameObject))
+                Generate(randomizeOnPlay ? Guid.NewGuid().GetHashCode() : seed);
+#if UNITY_EDITOR
+            else
+            {
+                EditorApplication.delayCall += RefreshPreview;
+                Undo.undoRedoPerformed += CheckUndo;
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        void CheckUndo()
+        {
+            if (preview != Generated || (Generated && seed != ActiveSeed)) RefreshPreview();
+        }
+
+        public void RefreshPreview()
+        {
+            if (!this || !isActiveAndEnabled || BuildPipeline.isBuildingPlayer || EditorApplication.isPlayingOrWillChangePlaymode ||
+                !gameObject.scene.isLoaded || EditorUtility.IsPersistent(this)) return;
+            EditorApplication.delayCall -= RefreshPreview;
+            if (preview && profile) Generate(seed);
+            else Clear();
+            SceneView.RepaintAll();
+        }
+#endif
+
+        void OnDisable()
+        {
+#if UNITY_EDITOR
+            EditorApplication.delayCall -= RefreshPreview;
+            Undo.undoRedoPerformed -= CheckUndo;
+#endif
+            Clear();
+        }
+
+        public void Clear()
+        {
+            if (batches != null) RenderPipelineManager.beginCameraRendering -= batches.Draw;
+            batches = null;
+            if (navInstance.valid) navInstance.Remove();
+            if (root) root.SetActive(false);
+            Release(root);
+            Release(data);
+            Release(navData);
+            root = null;
+            data = null;
+            navData = null;
+            Ground = null;
+            PlayerSpawn = null;
+            enemySpawns.Clear();
+            trails.Clear();
+        }
+
+        void Release(UnityEngine.Object obj)
+        {
+            if (!obj) return;
+            if (Application.IsPlaying(gameObject)) Destroy(obj);
+            else DestroyImmediate(obj);
+        }
+
+        public void Generate(int worldSeed)
+        {
+            if (!profile) throw new InvalidOperationException("Assign a World Profile first.");
+            Clear();
+            ActiveSeed = worldSeed;
+            try
+            {
+                Build(worldSeed);
+            }
+            catch
+            {
+                Clear();
+                throw;
+            }
+        }
+
+        void Build(int worldSeed)
+        {
+            var plan = new WorldLayout(profile, worldSeed);
+            Vector3 centre = transform.position;
+            root = new GameObject($"Generated Village [{worldSeed}]");
+            SceneManager.MoveGameObjectToScene(root, gameObject.scene);
+            root.transform.position = centre;
+            if (!Application.IsPlaying(gameObject)) root.hideFlags = HideFlags.DontSave;
+
+            data = new TerrainData { name = "Village heights", hideFlags = HideFlags.DontSave };
+            plan.Sculpt(data);
+            var ground = Terrain.CreateTerrainGameObject(data);
+            ground.name = "Terrain";
+            ground.transform.SetParent(root.transform, false);
+            ground.transform.localPosition = new Vector3(-plan.Half, WorldLayout.Bottom, -plan.Half);
+            Ground = ground.GetComponent<Terrain>();
+            Ground.materialTemplate = profile.terrainMaterial;
+            Ground.drawInstanced = false;
+            Ground.basemapDistance = 155;
+            Ground.heightmapPixelError = 3;
+            Ground.Flush();
+
+            Transform blockers = Child("Obstacles", root.transform);
+            Transform spawns = Child("Spawns", root.transform);
+            AddBorders(blockers, plan.Half);
+            var scatter = new WorldScatter(profile, plan, Ground, Child("Forest colliders", blockers), centre, keepClear);
+            var sites = new VillageSites(profile, worldSeed);
+            foreach (var trail in plan.Trails)
+                trails.Add(Array.ConvertAll(trail, scatter.Surface));
+            for (int i = 0; i < plan.Sites.Length; i++)
+            {
+                var site = (WorldLayout.Site)i;
+                Vector3 position = scatter.Surface(plan.Sites[i]);
+                Transform marker = Child(i == 0 ? "Player" : "Enemy - " + site, spawns);
+                marker.position = position;
+                if (i == 0) PlayerSpawn = marker;
+                else enemySpawns.Add(marker);
+                if (!buildingsAndProps) continue;
+                var group = Child(site.ToString(), blockers);
+                group.position = position;
+                sites.Dress(site, group);
+            }
+            if (forest) scatter.Forest(worldSeed);
+            if (rocks) scatter.Rocks(worldSeed);
+            if (vegetation) scatter.Vegetation(worldSeed);
+            batches = scatter.Batches;
+            RenderPipelineManager.beginCameraRendering += batches.Draw;
+            Physics.SyncTransforms();
+            Bake(blockers, centre);
+            if (player && Application.IsPlaying(gameObject))
+            {
+                bool enabledBefore = player.enabled;
+                player.enabled = false;
+                player.transform.SetPositionAndRotation(PlayerSpawn.position + Vector3.up * .12f, Quaternion.identity);
+                player.enabled = enabledBefore;
+            }
+        }
+
+        static Transform Child(string label, Transform parent)
+        {
+            Transform child = new GameObject(label).transform;
+            child.SetParent(parent, false);
+            return child;
+        }
+
+        static void AddBorders(Transform parent, float half)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                Transform wall = Child("Map edge", parent);
+                wall.localRotation = Quaternion.Euler(0, 90 * i, 0);
+                wall.localPosition = wall.forward * (half - 3);
+                wall.gameObject.AddComponent<BoxCollider>().size = new Vector3(2 * half, 104, 2);
+            }
+        }
+
+        void Bake(Transform blockers, Vector3 centre)
+        {
+            var sources = new List<NavMeshBuildSource>();
+            var markups = new List<NavMeshBuildMarkup>
+            {
+                new() { root = blockers, overrideArea = true, area = NavMesh.GetAreaFromName("Not Walkable") }
+            };
+            NavMeshBuilder.CollectSources(root.transform, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
+            var settings = NavMesh.GetSettingsByID(0);
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = .25f;
+            var bounds = new Bounds(centre, new Vector3(profile.size, 100, profile.size));
+            navData = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            if (!navData) throw new InvalidOperationException("Could not bake village navigation.");
+            navInstance = NavMesh.AddNavMeshData(navData);
+            if (!navInstance.valid) throw new InvalidOperationException("Could not register village navigation.");
+        }
+
+        public bool ValidatePaths()
+        {
+            if (!navInstance.valid || !PlayerSpawn || enemySpawns.Count != 6 || trails.Count == 0) return false;
+            var path = new NavMeshPath();
+            var reached = new HashSet<Vector3> { PlayerSpawn.position };
+            bool Connected(Vector3 a, Vector3 b) =>
+                NavMesh.CalculatePath(a, b, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+            // Check bounded legs. A single query can exhaust Unity's search budget in a dense forest.
+            foreach (var road in trails)
+            {
+                if (!NavMesh.SamplePosition(road[0], out var prev, 1, NavMesh.AllAreas)) return false;
+                for (int i = 1; i < road.Length; i++)
+                {
+                    if (!NavMesh.SamplePosition(road[i], out var next, 1, NavMesh.AllAreas) ||
+                        !Connected(prev.position, next.position) || !Connected(next.position, prev.position)) return false;
+                    prev = next;
+                }
+            }
+            int count;
+            do
+            {
+                count = reached.Count;
+                foreach (var road in trails)
+                {
+                    if (reached.Contains(road[0])) reached.Add(road[^1]);
+                    if (reached.Contains(road[^1])) reached.Add(road[0]);
+                }
+            } while (count != reached.Count);
+            foreach (var target in enemySpawns)
+                if (!reached.Contains(target.position)) return false;
+            return true;
+        }
+
+        void OnDrawGizmosSelected()
+        {
+            if (!profile) return;
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireCube(transform.position, new Vector3(profile.size, 1, profile.size));
+            foreach (var box in keepClear) Gizmos.DrawWireCube(transform.position + box.center, box.size);
+            if (!PlayerSpawn) return;
+            Gizmos.color = Color.green;
+            Gizmos.DrawWireSphere(PlayerSpawn.position, 2);
+            Gizmos.color = Color.red;
+            foreach (var point in enemySpawns) Gizmos.DrawWireSphere(point.position, 2);
+            Gizmos.color = Color.cyan;
+            foreach (var road in trails)
+                foreach (var point in road) Gizmos.DrawWireSphere(point, .6f);
+        }
+    }
+}
