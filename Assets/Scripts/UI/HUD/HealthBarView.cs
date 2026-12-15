@@ -1,6 +1,5 @@
 using RUSH.Core.Combat;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace RUSH.UI.HUD
@@ -9,7 +8,6 @@ namespace RUSH.UI.HUD
     {
         [SerializeField] private Entity target;
         [SerializeField] private Slider slider;
-        [FormerlySerializedAs("drainSpeed")]
         [SerializeField, Min(0.1f)] private float healSpeed = 1.5f;
 
         [Header("Damage Chip")]

@@ -2,7 +2,6 @@ using RUSH.Players.Interaction;
 using RUSH.Weapons;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace RUSH.UI.HUD
@@ -13,7 +12,6 @@ namespace RUSH.UI.HUD
         [SerializeField] private PlayerWeaponHandler weaponHandler;
         [SerializeField] private Image weaponIcon;
         [SerializeField] private TMP_Text ammunitionLabel;
-        [FormerlySerializedAs("magazineLabel")]
         [SerializeField] private TMP_Text reserveLabel;
         [SerializeField] private string unlimitedReserveText = "--";
         [SerializeField, Min(0f)] private float fadeSpeed = 8f;
