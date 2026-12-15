@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace RUSH.Weapons.Effects
+namespace RUSH.Weapons
 {
     public class MuzzleFlash : MonoBehaviour
     {

@@ -1,5 +1,5 @@
 using RUSH.Players.Animation;
-using RUSH.Weapons.Common;
+using RUSH.Weapons;
 using UnityEngine;
 
 namespace RUSH.Animations

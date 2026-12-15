@@ -1,6 +1,5 @@
 using RUSH.Players.Interaction;
-using RUSH.Weapons.Common;
-using RUSH.Weapons.Firearms;
+using RUSH.Weapons;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -43,8 +42,8 @@ namespace RUSH.UI.HUD
                     weaponIcon.sprite = weapon.HudIcon;
             }
 
-            if (weapon is Firearm firearm)
-                SetCounts(firearm.Ammunition, weaponHandler.HasUnlimitedAmmunition ? int.MaxValue : weaponHandler.ReserveAmmunition);
+            if (weapon != null)
+                SetCounts(weapon.Ammunition, weaponHandler.HasUnlimitedAmmunition ? int.MaxValue : weaponHandler.ReserveAmmunition);
 
             float target = weapon != null ? 1f : 0f;
             canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, target, fadeSpeed * Time.deltaTime);

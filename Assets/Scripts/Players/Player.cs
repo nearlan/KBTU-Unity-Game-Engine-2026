@@ -3,7 +3,7 @@ using RUSH.Core.Combat;
 using RUSH.Players.Animation;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
-using RUSH.Weapons.Common;
+using RUSH.Weapons;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 

@@ -7,7 +7,7 @@ using RUSH.Items;
 using RUSH.Items.Definitions;
 using RUSH.Items.Inventory;
 using RUSH.Players.Animation;
-using RUSH.Weapons.Common;
+using RUSH.Weapons;
 using UnityEngine;
 
 namespace RUSH.Players.Interaction

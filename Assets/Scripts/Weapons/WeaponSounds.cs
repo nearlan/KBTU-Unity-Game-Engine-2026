@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace RUSH.Weapons.Common
+namespace RUSH.Weapons
 {
     [Serializable]
     public class WeaponSounds

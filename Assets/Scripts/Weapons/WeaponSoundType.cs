@@ -1,4 +1,4 @@
-namespace RUSH.Weapons.Common
+namespace RUSH.Weapons
 {
     public enum WeaponSoundType
     {

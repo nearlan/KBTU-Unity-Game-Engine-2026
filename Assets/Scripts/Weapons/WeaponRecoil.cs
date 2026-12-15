@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-namespace RUSH.Weapons.Common
+namespace RUSH.Weapons
 {
     [Serializable]
     public class WeaponRecoil

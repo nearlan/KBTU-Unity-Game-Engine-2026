@@ -45,11 +45,7 @@ namespace RUSH.Core.Combat
 
             float previous = CurrentHealth;
             CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
-            float gained = CurrentHealth - previous;
-            if (gained <= 0f)
-                return false;
-
-            Healed?.Invoke(this, gained);
+            Healed?.Invoke(this, CurrentHealth - previous);
             return true;
         }
 

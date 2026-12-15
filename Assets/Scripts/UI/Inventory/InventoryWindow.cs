@@ -3,8 +3,7 @@ using RUSH.Items.Definitions;
 using RUSH.Items.Inventory;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
-using RUSH.Weapons.Common;
-using RUSH.Weapons.Firearms;
+using RUSH.Weapons;
 using ItemInventory = RUSH.Items.Inventory.Inventory;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -400,8 +399,8 @@ namespace RUSH.UI.Inventory
 
         private static string LabelFor(InventoryItem item)
         {
-            if (item.Instance is Firearm firearm)
-                return $"{firearm.Ammunition}/{firearm.MagazineSize}";
+            if (item.Instance is Weapon weapon)
+                return $"{weapon.Ammunition}/{weapon.MagazineSize}";
 
             return item.Definition.MaxStack > 1 ? item.Count.ToString() : string.Empty;
         }
@@ -411,8 +410,8 @@ namespace RUSH.UI.Inventory
             int signature = 17;
             foreach (InventoryItem item in Hands.Items)
             {
-                if (item.Instance is Firearm firearm)
-                    signature = signature * 31 + firearm.Ammunition + 1;
+                if (item.Instance is Weapon weapon)
+                    signature = signature * 31 + weapon.Ammunition + 1;
             }
 
             return signature;
