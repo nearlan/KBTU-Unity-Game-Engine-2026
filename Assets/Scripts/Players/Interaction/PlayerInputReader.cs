@@ -48,6 +48,7 @@ namespace RUSH.Players.Interaction
         public bool ReloadPressed => reload.WasPressedThisFrame();
         public bool DropPressed => drop.WasPressedThisFrame();
         public bool InteractPressed => interact.WasPressedThisFrame();
+        public bool InteractHeld => interact.IsPressed();
         public bool SprintHeld => sprint.IsPressed();
         public bool JumpPressed => jump.WasPressedThisFrame();
         public bool CrouchPressed => crouch.WasPressedThisFrame();

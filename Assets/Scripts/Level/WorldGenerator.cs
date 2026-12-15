@@ -28,6 +28,7 @@ namespace RUSH.Level
         public Bounds[] keepClear = Array.Empty<Bounds>();
 
         public Transform PlayerSpawn { get; private set; }
+        public StageObjective Objective { get; private set; }
         public IReadOnlyList<Transform> EnemySpawns => enemySpawns;
         public IReadOnlyList<Vector3[]> Trails => trails;
         public int ActiveSeed { get; private set; }
@@ -96,6 +97,7 @@ namespace RUSH.Level
             navData = null;
             Ground = null;
             PlayerSpawn = null;
+            Objective = null;
             enemySpawns.Clear();
             trails.Clear();
         }
@@ -160,18 +162,26 @@ namespace RUSH.Level
                 marker.position = position;
                 if (i == 0) PlayerSpawn = marker;
                 else enemySpawns.Add(marker);
-                if (!buildingsAndProps) continue;
+                bool startArea = site == WorldLayout.Site.Trailhead && profile.supplies;
+                if (!buildingsAndProps && !startArea) continue;
                 var group = Child(site.ToString(), blockers);
                 group.position = position;
-                sites.Dress(site, group);
+                if (startArea) Objective = sites.StartArea(group, player);
+                if (buildingsAndProps) sites.Dress(site, group);
             }
             if (forest) scatter.Forest(worldSeed);
             if (rocks) scatter.Rocks(worldSeed);
+            Physics.SyncTransforms();
+            Bake(blockers, centre);
+            if (Objective)
+            {
+                var loot = new LootGenerator(plan, scatter, profile.supplies, Objective, Child("Loot", root.transform), worldSeed);
+                loot.Populate();
+                Physics.SyncTransforms();
+            }
             if (vegetation) scatter.Vegetation(worldSeed);
             batches = scatter.Batches;
             RenderPipelineManager.beginCameraRendering += batches.Draw;
-            Physics.SyncTransforms();
-            Bake(blockers, centre);
             if (player && Application.IsPlaying(gameObject))
             {
                 bool enabledBefore = player.enabled;

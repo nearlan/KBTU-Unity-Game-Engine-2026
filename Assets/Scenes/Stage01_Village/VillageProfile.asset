@@ -49,5 +49,6 @@ MonoBehaviour:
   wheelchair: {fileID: 3122748357119037045, guid: 6e1759554be924dd8b8dd44943c80b5c, type: 3}
   television: {fileID: 8754064443084123801, guid: 4c0db0aee9b524e0e9ef23116fa841bf, type: 3}
   chair: {fileID: 5998118907536415196, guid: 72f21cfe3259b4e479a771a41a7f1fa3, type: 3}
+  supplies: {fileID: 11400000, guid: 321918bbb9692a94da4241f93324f466, type: 2}
   forestDistance: 155
   detailDistance: 48

@@ -22,6 +22,7 @@ namespace RUSH.Level
         [Header("Buildings and props")]
         public GameObject cottage, shed, fence, cart, crate, barrel, logs, bench, sign, lamp, campfire;
         public GameObject coffin, wheelchair, television, chair;
+        public StageSupplies supplies;
 
         [Header("Visibility")]
         [Range(90, 220)] public float forestDistance = 155;

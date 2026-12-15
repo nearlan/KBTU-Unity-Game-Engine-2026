@@ -61,14 +61,33 @@ namespace RUSH.Level
             Lamp(x * 5, z * 6, facing);
         }
 
+        public StageObjective StartArea(Transform root, CharacterController player)
+        {
+            var supplies = p.supplies;
+            var car = Object.Instantiate(supplies.vehicle, root, false);
+            car.name = supplies.vehicle.name;
+            car.transform.localPosition = new Vector3(3.35f, .015f, 3.25f);
+            car.transform.localRotation = Quaternion.Euler(0, -15, 0);
+            var body = car.AddComponent<BoxCollider>();
+            body.center = new Vector3(0, .89f, 0);
+            body.size = new Vector3(2.16f, 1.78f, 4.35f);
+
+            var table = Object.Instantiate(supplies.workbench, root, false);
+            table.transform.localPosition = new Vector3(-2.85f, 0, 2.65f);
+            table.transform.localRotation = Quaternion.Euler(0, -48, 0);
+            var stage = car.AddComponent<StageObjective>();
+            stage.Initialize(supplies, table, player);
+            return stage;
+        }
+
         public void Dress(Site site, Transform root)
         {
             group = root;
             switch (site)
             {
                 case Site.Trailhead:
-                    Place(p.sign, -3.8f, 4, 35);
-                    Lamp(3.8f, 5, -90);
+                    Place(p.sign, -4.5f, 5.4f, 35);
+                    Lamp(3.8f, 6.6f, -90);
                     Place(p.cart, -5, -1, 16);
                     Place(p.crate, -3.8f, -2, -13);
                     break;

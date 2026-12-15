@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RUSH.Items;
 using RUSH.Level;
 using UnityEditor;
 using UnityEngine;
@@ -68,9 +69,55 @@ namespace RUSH.Editor
                 if (!NavMesh.SamplePosition(foot, out _, .6f, NavMesh.AllAreas))
                     throw new InvalidOperationException($"Off-mesh spawn at {marker.name}");
             }
+            if (world.profile.supplies) hash = HashCode.Combine(hash, InspectSupplies(world));
             Debug.Log($"Village seed {seed}, {world.InstanceCount} instances, {world.Trails.Count} trails, " +
                       $"max waypoint slope {steepest:F1} degrees, {timer.ElapsedMilliseconds} ms");
             return (world.InstanceCount, hash);
+        }
+
+        static int InspectSupplies(WorldGenerator world)
+        {
+            var config = world.profile.supplies;
+            var stage = world.Objective;
+            Vector3 spawn = world.PlayerSpawn.position;
+            if (!stage || !stage.Workbench || stage.Fuel.Count != config.fuelCount ||
+                Vector3.Distance(spawn, stage.transform.position) > 8 ||
+                Vector3.Distance(spawn, stage.Workbench.transform.position) > 8)
+                throw new InvalidOperationException("Missing vehicle, workstation or fuel.");
+
+            var path = new NavMeshPath();
+            var sites = new HashSet<Transform>();
+            int hash = 0;
+            foreach (var can in stage.Fuel)
+            {
+                Vector3 pos = can.transform.position;
+                if (Vector3.ProjectOnPlane(pos - spawn, Vector3.up).magnitude < config.minimumFuelDistance)
+                    throw new InvalidOperationException("Fuel too close to the player spawn.");
+                Transform nearest = null;
+                foreach (var site in world.EnemySpawns)
+                    if (!nearest || (pos - site.position).sqrMagnitude < (pos - nearest.position).sqrMagnitude)
+                        nearest = site;
+                if (!sites.Add(nearest) || !NavMesh.CalculatePath(nearest.position, pos, NavMesh.AllAreas, path) ||
+                    path.status != NavMeshPathStatus.PathComplete)
+                    throw new InvalidOperationException("Duplicate or unreachable fuel location.");
+                hash = HashCode.Combine(hash, pos);
+            }
+
+            var pickups = world.Ground.transform.parent.GetComponentsInChildren<ItemPickup>();
+            int nearSites = 0;
+            foreach (var pickup in pickups)
+            {
+                if (!pickup.Definition || pickup.Count < 1 || pickup.Count > pickup.Definition.MaxStack ||
+                    !NavMesh.SamplePosition(pickup.transform.position, out _, .75f, NavMesh.AllAreas))
+                    throw new InvalidOperationException($"Invalid material at {pickup.transform.position}.");
+                if (pickup.transform.parent.name == "Site materials") nearSites++;
+                hash = HashCode.Combine(hash, pickup.transform.position, pickup.Definition.name, pickup.Count);
+            }
+            if (pickups.Length < config.minPickups || pickups.Length > config.maxPickups ||
+                nearSites != Mathf.RoundToInt(config.siteFraction * pickups.Length))
+                throw new InvalidOperationException("Incorrect material distribution.");
+            Debug.Log($"Seed {world.ActiveSeed}: {stage.Fuel.Count} cans, {nearSites} site and {pickups.Length - nearSites} forest pickups.");
+            return hash;
         }
     }
 }

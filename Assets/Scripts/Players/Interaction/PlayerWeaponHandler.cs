@@ -63,6 +63,27 @@ namespace RUSH.Players.Interaction
         public InventoryItem SelectedItem => selected;
         public Weapon CurrentWeapon => selected?.Instance as Weapon;
         public bool IsCarrying => carried is not null;
+        public LargeItem CarriedItem => carried;
+
+        public Collider InteractionTarget()
+        {
+            if (!isActiveAndEnabled || inputBlocked || (IsCarrying && arms.CarryPose.IsLowering))
+                return null;
+            return PhysicsQuery.SphereCast(AimRay, pickupRadius, pickupRange, pickupMask, transform, out var hit)
+                ? hit.collider : null;
+        }
+
+        public bool TryConsumeCarried(LargeItem item)
+        {
+            if (!item || item != carried || !item.IsHeld || inputBlocked || arms.CarryPose.IsLowering)
+                return false;
+
+            carried = null;
+            item.gameObject.SetActive(false);
+            Destroy(item.gameObject);
+            EndCarry();
+            return true;
+        }
         public bool InputBlocked
         {
             get => inputBlocked || IsCarrying;
@@ -412,17 +433,18 @@ namespace RUSH.Players.Interaction
 
         private void TryPickUp()
         {
-            if (!PhysicsQuery.SphereCast(AimRay, pickupRadius, pickupRange, pickupMask, transform, out RaycastHit hit))
+            Collider target = InteractionTarget();
+            if (!target)
                 return;
 
-            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+            IInteractable interactable = target.GetComponentInParent<IInteractable>();
             if (interactable != null)
             {
                 interactable.Interact(gameObject);
                 return;
             }
 
-            Weapon weapon = hit.collider.GetComponentInParent<Weapon>();
+            Weapon weapon = target.GetComponentInParent<Weapon>();
             if (weapon == null || weapon.IsEquipped)
                 return;
 

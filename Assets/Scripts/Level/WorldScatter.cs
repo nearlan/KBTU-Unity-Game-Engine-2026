@@ -34,13 +34,21 @@ namespace RUSH.Level
             return pos;
         }
 
+        public Vector3 Normal(Vector2 p) =>
+            terrain.terrainData.GetInterpolatedNormal(p.x / profile.size + .5f, p.y / profile.size + .5f);
+
         bool Free(Vector2 p, float radius, float fringe = 0)
         {
             if (layout.SiteDistance(p) < radius - fringe || layout.RoadDistance(p) < profile.pathWidth * .5f + radius + .65f)
                 return false;
 
+            return !Reserved(p, radius);
+        }
+
+        public bool Reserved(Vector2 p, float radius)
+        {
             foreach (var area in exclusions)
-                if (area.SqrDistance(new Vector3(p.x, area.center.y, p.y)) < radius * radius) return false;
+                if (area.SqrDistance(new Vector3(p.x, area.center.y, p.y)) < radius * radius) return true;
 
             Vector2Int cell = Vector2Int.FloorToInt(p / 6);
             for (int x = -1; x <= 1; x++)
@@ -48,11 +56,11 @@ namespace RUSH.Level
                     if (occupied.TryGetValue(cell + new Vector2Int(x, z), out var entries))
                         foreach (var other in entries)
                             if ((p - other.centre).sqrMagnitude < (radius + other.radius) * (radius + other.radius))
-                                return false;
-            return true;
+                                return true;
+            return false;
         }
 
-        void Reserve(Vector2 p, float radius)
+        public void Reserve(Vector2 p, float radius)
         {
             Vector2Int cell = Vector2Int.FloorToInt(p / 6);
             if (!occupied.TryGetValue(cell, out var entries)) occupied.Add(cell, entries = new());
@@ -130,7 +138,7 @@ namespace RUSH.Level
                 else if (density > .6f && patch < .32f) plant = choice < .4f ? profile.mushrooms : profile.fern;
                 else plant = patch > .55f ? profile.tallGrass : profile.grass;
                 float scale = (.68f + Roll(rng) * .72f) * (plant == profile.mushrooms ? .4f : 1);
-                Vector3 normal = terrain.terrainData.GetInterpolatedNormal(p.x / profile.size + .5f, p.y / profile.size + .5f);
+                Vector3 normal = Normal(p);
                 Quaternion rotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, Roll(rng) * 360, 0);
                 Batches.Add(plant, Surface(p) - Vector3.up * .035f, rotation, scale, true);
             }

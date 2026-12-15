@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using RUSH.Items;
+using RUSH.Items.Definitions;
+using UnityEngine;
+using UnityEngine.AI;
+using Object = UnityEngine.Object;
+using Random = System.Random;
+
+namespace RUSH.Level
+{
+    internal sealed class LootGenerator
+    {
+        readonly WorldLayout plan;
+        readonly WorldScatter scatter;
+        readonly StageSupplies settings;
+        readonly StageObjective objective;
+        readonly Transform parent;
+        readonly Random random;
+        readonly int seed;
+        readonly List<Vector2> placed = new();
+        readonly NavMeshPath path = new();
+
+        public LootGenerator(WorldLayout layout, WorldScatter surface, StageSupplies supplies,
+            StageObjective stage, Transform root, int worldSeed)
+        {
+            plan = layout;
+            scatter = surface;
+            settings = supplies;
+            objective = stage;
+            parent = root;
+            seed = worldSeed;
+            random = new Random(worldSeed ^ 82463);
+        }
+
+        public void Populate()
+        {
+            PlaceFuel();
+            var sites = Group("Site materials");
+            var forest = Group("Forest materials");
+            int count = random.Next(settings.minPickups, Math.Max(settings.minPickups, settings.maxPickups) + 1);
+            int siteCount = Mathf.RoundToInt(count * settings.siteFraction);
+            for (int i = 0; i < count; i++)
+            {
+                bool nearSite = i < siteCount;
+                bool success = false;
+                for (int attempt = 0; attempt < 160 && !success; attempt++)
+                {
+                    int site = random.Next(1, plan.Sites.Length);
+                    Vector2 point = nearSite ? AroundSite(random, site) : OutsideSites(i % 2 == 0);
+                    if (!nearSite && plan.SiteDistance(point) < 3) continue;
+                    if (!TryGround(point, random, out var ground, out var rotation)) continue;
+                    var entry = Choose(nearSite);
+                    int amount = random.Next(1, Mathf.Clamp(entry.maxStack, 1, entry.item.MaxStack) + 1);
+                    var pickup = ItemPickup.Spawn(new ItemStack(entry.item, amount),
+                        RestingPosition(entry.item.WorldPrefab, ground, rotation), rotation, Vector3.zero,
+                        nearSite ? sites : forest);
+                    // Keep pickups on their initial patch until collected. Inventory drops still use physics.
+                    pickup.GetComponent<Rigidbody>().isKinematic = true;
+                    placed.Add(point);
+                    scatter.Reserve(point, .55f);
+                    success = true;
+                }
+                if (!success) throw new InvalidOperationException($"No space for material {i + 1} (seed {seed}).");
+            }
+        }
+
+        Transform Group(string name)
+        {
+            var group = new GameObject(name).transform;
+            group.SetParent(parent, false);
+            return group;
+        }
+
+        void PlaceFuel()
+        {
+            var fuelRandom = new Random(seed ^ 61591);
+            var sites = new List<int>();
+            for (int i = 1; i < plan.Sites.Length; i++) sites.Add(i);
+            var group = Group("Fuel");
+            while (sites.Count > 0 && objective.Fuel.Count < settings.fuelCount)
+            {
+                int index = fuelRandom.Next(sites.Count);
+                int site = sites[index];
+                sites.RemoveAt(index);
+                var centre = plan.Sites[site];
+                if (Vector2.Distance(centre, plan.Sites[0]) + plan.Radii[site] < settings.minimumFuelDistance)
+                    continue;
+                for (int attempt = 0; attempt < 120; attempt++)
+                {
+                    Vector2 point = AroundSite(fuelRandom, site);
+                    if (Vector2.Distance(point, plan.Sites[0]) < settings.minimumFuelDistance ||
+                        !TryGround(point, fuelRandom, out var ground, out var rotation) ||
+                        !NavMesh.CalculatePath(scatter.Surface(centre), ground, NavMesh.AllAreas, path) ||
+                        path.status != NavMeshPathStatus.PathComplete) continue;
+
+                    var can = Object.Instantiate(settings.fuel, RestingPosition(settings.fuel, ground, rotation),
+                        rotation, group);
+                    can.GetComponent<Rigidbody>().isKinematic = true;
+                    objective.AddFuel(can);
+                    placed.Add(point);
+                    scatter.Reserve(point, .9f);
+                    break;
+                }
+            }
+            if (objective.Fuel.Count != settings.fuelCount)
+                throw new InvalidOperationException($"Not enough reachable fuel sites for seed {seed}. Check fuel distance.");
+        }
+
+        static Vector3 RestingPosition(Component prefab, Vector3 ground, Quaternion rotation)
+        {
+            var box = prefab.GetComponent<BoxCollider>();
+            return ground + rotation * (Vector3.up * (box.size.y * .5f + .008f) - box.center);
+        }
+
+        Vector2 AroundSite(Random rng, int site)
+        {
+            // Keep enemy spawns and the central crossroads open.
+            float radius = Mathf.Lerp(3.2f, plan.Radii[site] - 1.5f, (float)rng.NextDouble());
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2;
+            return plan.Sites[site] + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        }
+
+        Vector2 OutsideSites(bool roadside)
+        {
+            if (roadside)
+            {
+                var trail = plan.Trails[random.Next(plan.Trails.Count)];
+                int i = random.Next(1, trail.Length);
+                var a = trail[i - 1];
+                var b = trail[i];
+                var verge = Vector2.Perpendicular((b - a).normalized) * (random.Next(2) == 0 ? 1 : -1);
+                return Vector2.Lerp(a, b, (float)random.NextDouble()) + verge * 3.5f;
+            }
+            float radius = plan.Half * .77f;
+            return new Vector2((float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1) * radius;
+        }
+
+        bool TryGround(Vector2 point, Random rng, out Vector3 ground, out Quaternion rotation)
+        {
+            ground = scatter.Surface(point);
+            rotation = Quaternion.identity;
+            foreach (var other in placed)
+                if ((other - point).sqrMagnitude < settings.spacing * settings.spacing) return false;
+            if (scatter.Reserved(point, .45f) || !NavMesh.SamplePosition(ground, out _, .45f, NavMesh.AllAreas) ||
+                Physics.CheckSphere(ground + Vector3.up * .48f, .44f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            Vector3 normal = scatter.Normal(point);
+            if (normal.y < .965f) return false;
+            rotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, rng.Next(360), 0);
+            return true;
+        }
+
+        StageSupplies.MaterialDrop Choose(bool nearSite)
+        {
+            int total = 0;
+            foreach (var entry in settings.materials) total += nearSite ? entry.siteWeight : entry.forestWeight;
+            int roll = random.Next(total);
+            foreach (var entry in settings.materials)
+            {
+                roll -= nearSite ? entry.siteWeight : entry.forestWeight;
+                if (roll < 0) return entry;
+            }
+            throw new InvalidOperationException("Assign positive material weights in Stage Supplies.");
+        }
+    }
+}
