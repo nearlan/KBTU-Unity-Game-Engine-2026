@@ -4,6 +4,33 @@ using UnityEngine;
 
 namespace RUSH.Editor
 {
+    [InitializeOnLoad]
+    static class WorldGeneratorPreview
+    {
+        static WorldGeneratorPreview()
+        {
+            WorldGenerator.EditModeEnabled += world => EditorApplication.delayCall += () => Refresh(world);
+            Undo.undoRedoPerformed += RefreshChanged;
+        }
+
+        static void RefreshChanged()
+        {
+            foreach (var world in Object.FindObjectsByType<WorldGenerator>())
+                if (world.preview != world.Generated || (world.Generated && world.seed != world.ActiveSeed))
+                    Refresh(world);
+        }
+
+        static void Refresh(WorldGenerator world)
+        {
+            if (!world || !world.isActiveAndEnabled || BuildPipeline.isBuildingPlayer ||
+                EditorApplication.isPlayingOrWillChangePlaymode || !world.gameObject.scene.isLoaded ||
+                EditorUtility.IsPersistent(world)) return;
+            if (world.preview && world.profile) world.Generate(world.seed);
+            else world.Clear();
+            SceneView.RepaintAll();
+        }
+    }
+
     [CustomEditor(typeof(WorldGenerator))]
     public sealed class WorldGeneratorEditor : UnityEditor.Editor
     {

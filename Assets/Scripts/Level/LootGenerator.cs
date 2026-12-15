@@ -55,7 +55,6 @@ namespace RUSH.Level
                     var pickup = ItemPickup.Spawn(new ItemStack(entry.item, amount),
                         RestingPosition(entry.item.WorldPrefab, ground, rotation), rotation, Vector3.zero,
                         nearSite ? sites : forest);
-                    // Keep pickups on their initial patch until collected. Inventory drops still use physics.
                     pickup.GetComponent<Rigidbody>().isKinematic = true;
                     placed.Add(point);
                     scatter.Reserve(point, .55f);
@@ -115,7 +114,6 @@ namespace RUSH.Level
 
         Vector2 AroundSite(Random rng, int site)
         {
-            // Keep enemy spawns and the central crossroads open.
             float radius = Mathf.Lerp(3.2f, plan.Radii[site] - 1.5f, (float)rng.NextDouble());
             float angle = (float)rng.NextDouble() * Mathf.PI * 2;
             return plan.Sites[site] + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));

@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace RUSH.Level
 {
-    // Coordinates in the plan are metres relative to the map centre.
     internal sealed class WorldLayout
     {
         public enum Site { Trailhead, Camp, Village, Cemetery, Lodge, Clearing, Infirmary }
@@ -69,7 +68,6 @@ namespace RUSH.Level
             return profile.relief * (hills - .24f * Smooth(.13f, 0, ravines)) + rim * 17;
         }
 
-        // A winding centreline with straight approaches inside the clearings.
         void Connect(int a, int b)
         {
             Vector2 from = Sites[a], to = Sites[b];

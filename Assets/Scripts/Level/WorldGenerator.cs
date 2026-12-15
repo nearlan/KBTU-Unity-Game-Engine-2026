@@ -4,9 +4,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 namespace RUSH.Level
 {
@@ -44,44 +41,17 @@ namespace RUSH.Level
         NavMeshData navData;
         NavMeshDataInstance navInstance;
 
+        public static event Action<WorldGenerator> EditModeEnabled;
+
         void OnEnable()
         {
             if (Application.IsPlaying(gameObject))
                 Generate(randomizeOnPlay ? Guid.NewGuid().GetHashCode() : seed);
-#if UNITY_EDITOR
             else
-            {
-                EditorApplication.delayCall += RefreshPreview;
-                Undo.undoRedoPerformed += CheckUndo;
-            }
-#endif
+                EditModeEnabled?.Invoke(this);
         }
 
-#if UNITY_EDITOR
-        void CheckUndo()
-        {
-            if (preview != Generated || (Generated && seed != ActiveSeed)) RefreshPreview();
-        }
-
-        public void RefreshPreview()
-        {
-            if (!this || !isActiveAndEnabled || BuildPipeline.isBuildingPlayer || EditorApplication.isPlayingOrWillChangePlaymode ||
-                !gameObject.scene.isLoaded || EditorUtility.IsPersistent(this)) return;
-            EditorApplication.delayCall -= RefreshPreview;
-            if (preview && profile) Generate(seed);
-            else Clear();
-            SceneView.RepaintAll();
-        }
-#endif
-
-        void OnDisable()
-        {
-#if UNITY_EDITOR
-            EditorApplication.delayCall -= RefreshPreview;
-            Undo.undoRedoPerformed -= CheckUndo;
-#endif
-            Clear();
-        }
+        void OnDisable() => Clear();
 
         public void Clear()
         {
@@ -234,7 +204,6 @@ namespace RUSH.Level
             var reached = new HashSet<Vector3> { PlayerSpawn.position };
             bool Connected(Vector3 a, Vector3 b) =>
                 NavMesh.CalculatePath(a, b, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
-            // Check bounded legs. A single query can exhaust Unity's search budget in a dense forest.
             foreach (var road in trails)
             {
                 if (!NavMesh.SamplePosition(road[0], out var prev, 1, NavMesh.AllAreas)) return false;

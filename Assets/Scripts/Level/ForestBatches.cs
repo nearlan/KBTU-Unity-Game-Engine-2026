@@ -4,7 +4,6 @@ using UnityEngine.Rendering;
 
 namespace RUSH.Level
 {
-    // Keep the meshes shared. Only solid objects need a GameObject for physics.
     internal sealed class ForestBatches
     {
         sealed class Patch

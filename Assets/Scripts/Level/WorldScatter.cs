@@ -143,7 +143,6 @@ namespace RUSH.Level
                 Batches.Add(plant, Surface(p) - Vector3.up * .035f, rotation, scale, true);
             }
 
-            // Ragged field edges around the yards leave both crossing streets clear.
             var village = layout.Sites[(int)WorldLayout.Site.Village];
             for (int i = 0; i < 1400 * profile.groundCover; i++)
             {
