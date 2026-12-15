@@ -11,7 +11,7 @@ namespace RUSH.Items.Inventory
         public long CountCraftingMaterial(ItemDefinition definition)
         {
             long count = 0;
-            foreach (InventoryItem item in ItemList)
+            foreach (InventoryItem item in items)
             {
                 if (item.Instance != null)
                     continue;
@@ -32,7 +32,7 @@ namespace RUSH.Items.Inventory
 
         internal CraftingStatus ExchangeForCrafting(CraftingRecipe recipe, bool commit)
         {
-            CraftingStatus status = CraftingPlan.TryCreate(recipe, ItemList, out CraftingPlan plan);
+            CraftingStatus status = CraftingPlan.TryCreate(recipe, items, out CraftingPlan plan);
             if (status != CraftingStatus.Ready)
                 return status;
 
@@ -70,7 +70,7 @@ namespace RUSH.Items.Inventory
 
         private long FillExistingStacks(ItemDefinition definition, long left, Dictionary<InventoryItem, int> updatedCounts)
         {
-            foreach (InventoryItem item in ItemList)
+            foreach (InventoryItem item in items)
             {
                 if (left == 0)
                     break;
@@ -92,10 +92,10 @@ namespace RUSH.Items.Inventory
             {
                 update.Key.Count = update.Value;
                 if (update.Value == 0)
-                    ItemList.Remove(update.Key);
+                    items.Remove(update.Key);
             }
 
-            ItemList.AddRange(newItems);
+            items.AddRange(newItems);
             cells = grid;
             Changed?.Invoke();
         }

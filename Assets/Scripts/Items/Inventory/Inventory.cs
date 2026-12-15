@@ -13,31 +13,17 @@ namespace RUSH.Items.Inventory
         [SerializeField] private bool singleRowItems;
         [SerializeField] private ItemStack[] startingItems = Array.Empty<ItemStack>();
 
-        [NonSerialized] private List<InventoryItem> items;
-        [NonSerialized] private InventoryItem[] cells;
+        private readonly List<InventoryItem> items = new();
+        private InventoryItem[] cells;
 
         public event Action Changed;
 
         public int Columns => columns;
         public int Rows => rows;
         public bool AllowRotation => allowRotation;
-        public IReadOnlyList<InventoryItem> Items => ItemList;
+        public IReadOnlyList<InventoryItem> Items => items;
 
-        private List<InventoryItem> ItemList => items ??= new List<InventoryItem>();
-
-        private InventoryItem[] Cells
-        {
-            get
-            {
-                if (cells != null && cells.Length == columns * rows)
-                    return cells;
-
-                cells = new InventoryItem[columns * rows];
-                foreach (InventoryItem item in ItemList)
-                    Occupy(item, item);
-                return cells;
-            }
-        }
+        private InventoryItem[] Cells => cells ??= new InventoryItem[columns * rows];
 
         private void Awake()
         {
@@ -189,9 +175,9 @@ namespace RUSH.Items.Inventory
                 return 0;
 
             int removed = 0;
-            for (int i = ItemList.Count - 1; i >= 0 && removed < count; i--)
+            for (int i = items.Count - 1; i >= 0 && removed < count; i--)
             {
-                InventoryItem item = ItemList[i];
+                InventoryItem item = items[i];
                 if (item.Definition != definition || item.Instance != null)
                     continue;
 
@@ -214,7 +200,7 @@ namespace RUSH.Items.Inventory
                 return 0;
 
             int total = 0;
-            foreach (InventoryItem item in ItemList)
+            foreach (InventoryItem item in items)
             {
                 if (item.Definition == definition)
                     total += item.Count;
@@ -238,7 +224,7 @@ namespace RUSH.Items.Inventory
 
         public bool Contains(InventoryItem item)
         {
-            return item != null && ItemList.Contains(item);
+            return item != null && items.Contains(item);
         }
 
         private int AddSilently(ItemDefinition definition, int count)
@@ -246,7 +232,7 @@ namespace RUSH.Items.Inventory
             if (definition == null || count <= 0)
                 return Mathf.Max(0, count);
 
-            foreach (InventoryItem item in ItemList)
+            foreach (InventoryItem item in items)
             {
                 if (count <= 0)
                     break;
@@ -271,14 +257,14 @@ namespace RUSH.Items.Inventory
 
         private void Insert(InventoryItem item)
         {
-            ItemList.Add(item);
+            items.Add(item);
             Occupy(item, item);
         }
 
         private void Detach(InventoryItem item)
         {
             Occupy(item, null);
-            ItemList.Remove(item);
+            items.Remove(item);
         }
 
         private void Occupy(InventoryItem item, InventoryItem value)
