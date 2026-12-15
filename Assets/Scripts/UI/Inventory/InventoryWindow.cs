@@ -34,7 +34,7 @@ namespace RUSH.UI.Inventory
         private CanvasGroup canvasGroup;
         private Vector2 pointer;
         private bool dirty = true;
-        private int ammoSignature;
+        private int shownAmmunition;
         private InventoryItem hoveredItem;
         private ItemInventory inspectedInventory;
         private InventoryItem inspectedItem;
@@ -116,10 +116,10 @@ namespace RUSH.UI.Inventory
                     UseInspectedItem();
             }
 
-            int signature = ComputeAmmoSignature();
-            if (signature != ammoSignature)
+            int ammunition = HandsAmmunition();
+            if (ammunition != shownAmmunition)
             {
-                ammoSignature = signature;
+                shownAmmunition = ammunition;
                 dirty = true;
             }
 
@@ -405,16 +405,16 @@ namespace RUSH.UI.Inventory
             return item.Definition.MaxStack > 1 ? item.Count.ToString() : string.Empty;
         }
 
-        private int ComputeAmmoSignature()
+        private int HandsAmmunition()
         {
-            int signature = 17;
+            int total = 0;
             foreach (InventoryItem item in Hands.Items)
             {
                 if (item.Instance is Weapon weapon)
-                    signature = signature * 31 + weapon.Ammunition + 1;
+                    total += weapon.Ammunition;
             }
 
-            return signature;
+            return total;
         }
 
         private void MarkDirty()

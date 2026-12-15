@@ -38,10 +38,9 @@ namespace RUSH.UI.Inventory
         public int Columns => columns;
         public int Rows => rows;
         public float CellSize => cellSize;
-        public float CellStep => Step;
+        public float CellStep => cellSize + spacing;
 
         private RectTransform Rect => (RectTransform)transform;
-        private float Step => cellSize + spacing;
 
         public void Bind(InventoryWindow owner)
         {
@@ -62,12 +61,12 @@ namespace RUSH.UI.Inventory
             Rect rect = Rect.rect;
             float x = local.x - rect.xMin;
             float y = rect.yMax - local.y;
-            return new Vector2Int(Mathf.FloorToInt(x / Step), Mathf.FloorToInt(y / Step));
+            return new Vector2Int(Mathf.FloorToInt(x / CellStep), Mathf.FloorToInt(y / CellStep));
         }
 
         public Vector2 CellSizeFor(Vector2Int size)
         {
-            return new Vector2(size.x * Step - spacing, size.y * Step - spacing);
+            return new Vector2(size.x * CellStep - spacing, size.y * CellStep - spacing);
         }
 
         public void BeginItems()
@@ -80,9 +79,7 @@ namespace RUSH.UI.Inventory
         {
             InventoryItemView view;
             if (shownCount < views.Count)
-            {
                 view = views[shownCount];
-            }
             else
             {
                 view = Instantiate(itemTemplate, itemsRoot);
@@ -95,7 +92,7 @@ namespace RUSH.UI.Inventory
             RectTransform rect = view.Rect;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(position.x * Step, -position.y * Step);
+            rect.anchoredPosition = new Vector2(position.x * CellStep, -position.y * CellStep);
             rect.sizeDelta = CellSizeFor(size);
             view.Show(icon, label, rotated, highlighted, selected, alpha, inspected);
         }
