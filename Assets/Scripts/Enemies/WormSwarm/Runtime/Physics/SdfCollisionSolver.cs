@@ -26,8 +26,6 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
         }
 
         public EnvironmentCollisionSolver Fallback { get; }
-        public int VolumeCount => field.Volumes.Length;
-
         public JobHandle Schedule(WormSimulation simulation, NativeArray<int> totals, JobHandle dependency)
         {
             EnsureFlags(simulation.PointCount);

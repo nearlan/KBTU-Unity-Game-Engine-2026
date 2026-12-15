@@ -6,7 +6,5 @@ namespace RUSH.Items.Definitions
     public class AmmoDefinition : ItemDefinition
     {
         [SerializeField] private string caliber;
-
-        public string Caliber => caliber;
     }
 }

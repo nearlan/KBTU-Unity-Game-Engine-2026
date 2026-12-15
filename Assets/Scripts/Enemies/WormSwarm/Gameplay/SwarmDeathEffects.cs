@@ -17,29 +17,11 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
         [SerializeField, Range(0f, 1f)] private float shotInfluence = 0.5f;
         [SerializeField, Min(0.1f)] private float effectScale = 1f;
 
-        [System.NonSerialized] private WormSimulation simulation;
-        [System.NonSerialized] private SwarmHealth health;
-        [System.NonSerialized] private ParticleSystem[] pool;
-        [System.NonSerialized] private int next;
-        [System.NonSerialized] private float lastTime = float.NegativeInfinity;
-
-        public int PlayingEffects
-        {
-            get
-            {
-                int playing = 0;
-                if (pool == null)
-                    return playing;
-
-                foreach (ParticleSystem effect in pool)
-                {
-                    if (effect.isPlaying)
-                        playing++;
-                }
-
-                return playing;
-            }
-        }
+        private WormSimulation simulation;
+        private SwarmHealth health;
+        private ParticleSystem[] pool;
+        private int next;
+        private float lastTime = float.NegativeInfinity;
 
         public void Bind(WormSimulation target, SwarmHealth targetHealth)
         {

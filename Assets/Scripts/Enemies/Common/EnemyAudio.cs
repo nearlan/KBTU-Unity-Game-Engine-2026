@@ -38,16 +38,15 @@ namespace RUSH.Enemies.Common
             audioSource.minDistance = minDistance;
             audioSource.maxDistance = maxDistance;
 
-            float initialMax = Mathf.Max(0.5f, idleInterval.y);
-            nextIdleTime = Time.time + Random.Range(0.5f, initialMax);
+            nextIdleTime = Time.time + Random.Range(0.5f, idleInterval.y);
         }
 
         private void Update()
         {
-            if (isDead || idleClips == null || idleClips.Length == 0 || Time.time < nextIdleTime)
+            if (isDead || Time.time < nextIdleTime)
                 return;
 
-            ScheduleNextIdle();
+            nextIdleTime = Time.time + Random.Range(idleInterval.x, idleInterval.y);
             PlayRandomClip(idleClips, idleVolume);
         }
 
@@ -69,22 +68,13 @@ namespace RUSH.Enemies.Common
             PlayRandomClip(deathClips, deathVolume);
         }
 
-        private void ScheduleNextIdle()
-        {
-            float min = Mathf.Min(idleInterval.x, idleInterval.y);
-            float max = Mathf.Max(idleInterval.x, idleInterval.y);
-            nextIdleTime = Time.time + Random.Range(Mathf.Max(0.1f, min), Mathf.Max(0.1f, max));
-        }
-
         private void PlayRandomClip(AudioClip[] clips, float volume)
         {
             AudioClip clip = clips.GetRandom();
             if (clip == null)
                 return;
 
-            float minPitch = Mathf.Min(pitchRange.x, pitchRange.y);
-            float maxPitch = Mathf.Max(pitchRange.x, pitchRange.y);
-            audioSource.pitch = Random.Range(minPitch, maxPitch);
+            audioSource.pitch = Random.Range(pitchRange.x, pitchRange.y);
             audioSource.PlayOneShot(clip, volume);
         }
     }

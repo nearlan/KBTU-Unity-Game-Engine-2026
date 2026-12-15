@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics;
 using RUSH.Core.Combat;
 using RUSH.Core.Interfaces;
@@ -34,7 +35,7 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
         private WormMeshRenderer meshRenderer;
         private EnvironmentCollisionSolver environment;
         private EnvironmentCollisionSolver dynamicEnvironment;
-        private readonly System.Collections.Generic.List<WormSdfData> sdfVolumes = new();
+        private readonly List<WormSdfData> sdfVolumes = new();
         private CharacterController targetController;
         private SwarmNavigation navigation;
         private SwarmHitDetection hitDetection;
@@ -46,8 +47,8 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
         private bool hasObstacle;
         private float accumulator;
         private float simulationTime;
-        [System.NonSerialized] private GUIContent statsContent;
-        [System.NonSerialized] private float nextStatsTime;
+        private GUIContent statsContent;
+        private float nextStatsTime;
 
         public WormSimulation Simulation { get; private set; }
         public WormSwarmSettings Settings => settings;
@@ -208,7 +209,7 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             Simulation.Stats.MeshTriangles = meshRenderer.TriangleCount;
         }
 
-        protected virtual bool HasLiveTarget()
+        private bool HasLiveTarget()
         {
             return target != null && target.gameObject.activeInHierarchy && (targetDamageable == null || !targetDamageable.IsDead);
         }

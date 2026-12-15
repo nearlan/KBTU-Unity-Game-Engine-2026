@@ -36,10 +36,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
         public int TotalChunks => chunkOffsets.Length;
         public float BakeSeconds => bakeSeconds;
         public long MemoryBytes => (long)storedVoxels * sizeof(float);
-        public TextAsset VoxelFile => voxelFile;
         public Vector3 Size => (Vector3)chunkCounts * (chunkSize * voxelSize);
         public Bounds WorldBounds => new(origin + Size * 0.5f, Size);
-        public bool IsLoaded => loaded;
         internal int[] ChunkOffsets => chunkOffsets;
         internal float[] Values => values;
 

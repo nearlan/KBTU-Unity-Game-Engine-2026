@@ -32,7 +32,6 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
 
         public Vector3 Centroid(int group) => groups[group].Centroid;
         public int Members(int group) => groups[group].Count;
-        public bool HasPath(int group) => groups[group].CornerCount > 0;
         public int CornerCount(int group) => groups[group].CornerCount;
         public Vector3 Corner(int group, int index) => groups[group].Corners[index];
         public Vector3 Destination(int group) => groups[group].Destination;
