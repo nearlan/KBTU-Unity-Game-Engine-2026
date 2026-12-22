@@ -485,6 +485,102 @@ namespace RUSH.Enemies.Threats.Tests
             Assert.AreEqual(hits, weaver.HitsLanded);
         }
 
+        [UnityTest]
+        public IEnumerator ZombieLimbsMoveIndependentlyAfterDeath()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy.prefab");
+            var zombie = Object.Instantiate(prefab, Origin + Vector3.forward * 5, Quaternion.identity, root.transform);
+            yield return null;
+            var agent = zombie.GetComponent<NavMeshAgent>();
+            var skin = zombie.GetComponent<SkinnedMeshRenderer>();
+            var bones = skin.bones;
+            var foot = bones.Single(b => b.name == "leftFoot");
+            var start = foot.position;
+            agent.SetDestination(Origin + Vector3.forward);
+            yield return Until(() => Vector3.Distance(foot.position, start) > .35f, "Zombie did not move");
+            var positions = bones.Select(b => b.position).ToArray();
+            var hitboxes = zombie.GetComponentsInChildren<Collider>();
+            var enemy = zombie.GetComponent("Enemy");
+            var damage = enemy.GetType().GetMethod("TakeDamage");
+            var hit = System.Activator.CreateInstance(damage.GetParameters()[0].ParameterType,
+                9999f, skin.rootBone.position + Vector3.up * .5f, Vector3.forward, player.gameObject);
+            damage.Invoke(enemy, new[] { hit });
+
+            Assert.IsFalse(agent.enabled);
+            Assert.IsTrue(hitboxes.All(c => !c.gameObject.activeInHierarchy || !c.enabled));
+            Assert.AreEqual(bones.Length - 1, zombie.GetComponentsInChildren<CharacterJoint>().Length);
+            for (int i = 0; i < bones.Length; i++)
+            {
+                Assert.Less(Vector3.Distance(positions[i], bones[i].position), .002f, bones[i].name);
+                Assert.IsFalse(bones[i].GetComponent<Rigidbody>().isKinematic);
+            }
+
+            var joints = bones.Where(b => b.name.EndsWith("Elbow") || b.name.EndsWith("Knee"))
+                .Select(b => b.GetComponent<CharacterJoint>()).ToArray();
+            Assert.AreEqual(4, joints.Length);
+            Quaternion Angle(CharacterJoint joint) =>
+                Quaternion.Inverse(joint.connectedBody.rotation) * joint.transform.rotation;
+            var initial = joints.Select(Angle).ToArray();
+            var changes = new float[joints.Length];
+            for (int frame = 0; frame < 60; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+                for (int i = 0; i < joints.Length; i++)
+                    changes[i] = Mathf.Max(changes[i], Quaternion.Angle(initial[i], Angle(joints[i])));
+            }
+            for (int i = 0; i < joints.Length; i++)
+                Assert.Greater(changes[i], 3f, joints[i].name + " remained locked");
+            Assert.Less(skin.rootBone.position.y, Origin.y + .65f);
+            foreach (var bone in bones)
+                Assert.Greater(bone.GetComponent<Rigidbody>().worldCenterOfMass.y, Origin.y - .05f, bone.name);
+        }
+
+        static readonly string[] RagdollKinds = { "Ram", "Watcher", "Weaver" };
+
+        [UnityTest]
+        public IEnumerator DeathTransfersCurrentPoseToPhysics([ValueSource(nameof(RagdollKinds))] string kind)
+        {
+            var enemy = Spawn(kind, 7);
+            var actor = ((Component)enemy).gameObject;
+            yield return null;
+            var hitboxes = actor.GetComponentsInChildren<Collider>();
+            var renderers = actor.GetComponentsInChildren<MeshRenderer>();
+            var positions = renderers.Select(piece => piece.transform.position).ToArray();
+            Assert.IsNotEmpty(positions);
+            Assert.IsFalse(actor.GetComponentsInChildren<Rigidbody>().Any(b => !b.isKinematic));
+            enemy.Damage(9999);
+            Assert.IsTrue(enemy.IsDead);
+            Assert.AreEqual(ThreatPhase.Dead, enemy.Phase);
+            Assert.IsFalse(actor.GetComponent<NavMeshAgent>().enabled);
+            Assert.IsTrue(hitboxes.All(c => !c.enabled));
+            for (int i = 0; i < renderers.Length; i++)
+                Assert.Less(Vector3.Distance(renderers[i].transform.position, positions[i]), .002f);
+
+            var bones = actor.GetComponentsInChildren<Rigidbody>().Where(b => !b.isKinematic).ToArray();
+            var joints = actor.GetComponentsInChildren<CharacterJoint>();
+            Assert.GreaterOrEqual(bones.Length, 10);
+            Assert.AreEqual(bones.Length - 1, joints.Length);
+            Assert.IsTrue(joints.All(j => j.connectedBody && !j.connectedBody.isKinematic));
+            Assert.IsTrue(bones.All(b => b.useGravity && b.GetComponentInChildren<CapsuleCollider>().enabled));
+            enemy.Damage(9999);
+            Assert.AreEqual(joints.Length, actor.GetComponentsInChildren<CharacterJoint>().Length);
+
+            var initial = bones.Select(b => b.position).ToArray();
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsTrue(bones.Where((b, i) => Vector3.Distance(initial[i], b.position) > .15f).Any(),
+                "Ragdoll stayed in its animated pose");
+            foreach (var bone in bones)
+            {
+                Assert.Greater(bone.worldCenterOfMass.y, Origin.y - .05f, bone.name + " fell through floor");
+                Assert.Less(Vector3.Distance(actor.transform.position, bone.position), 5f, bone.name);
+            }
+            foreach (var joint in joints)
+                Assert.Less(Vector3.Distance(joint.transform.TransformPoint(joint.anchor),
+                    joint.connectedBody.transform.TransformPoint(joint.connectedAnchor)), .1f, joint.name);
+            yield return Until(() => !actor, "Corpse lifetime expired but ragdoll survived", 8);
+            Assert.IsTrue(bones.All(b => !b));
+        }
+
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
