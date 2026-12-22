@@ -86,6 +86,13 @@ namespace RUSH.Enemies.Common
             targetCollider = newTarget != null ? newTarget.GetComponent<Collider>() : null;
         }
 
+        internal void Place(Vector3 position, float yaw)
+        {
+            agent.Warp(position);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            wanderCenter = position;
+        }
+
         public void Alert()
         {
             if (target != null)

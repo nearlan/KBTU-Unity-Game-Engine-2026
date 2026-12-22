@@ -49,6 +49,13 @@ namespace RUSH.Core.Combat
             return true;
         }
 
+        internal void RestoreHealth(float health)
+        {
+            float previous = CurrentHealth;
+            CurrentHealth = Mathf.Clamp(health, 1f, maxHealth);
+            Healed?.Invoke(this, CurrentHealth - previous);
+        }
+
         protected virtual void OnDamaged(DamageInfo damage)
         {
         }

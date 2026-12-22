@@ -17,6 +17,7 @@ namespace RUSH.Level
         public float HoldTime { get; private set; }
 
         readonly List<LargeItem> fuel = new();
+        readonly List<LargeItem> generatedFuel = new();
         PlayerWeaponHandler hands;
         PlayerInputReader input;
         StageSupplies supplies;
@@ -38,7 +39,17 @@ namespace RUSH.Level
             if (hud) prompt = CreatePrompt(hud, settings.promptFont);
         }
 
-        internal void AddFuel(LargeItem can) => fuel.Add(can);
+        internal void AddFuel(LargeItem can)
+        {
+            fuel.Add(can);
+            generatedFuel.Add(can);
+        }
+
+        internal int FuelIndex(LargeItem can) => generatedFuel.IndexOf(can);
+
+        internal void RemoveFuel(LargeItem can) => fuel.Remove(can);
+
+        internal void RestoreCompleted(bool completed) => Completed = completed;
 
         static TMP_Text CreatePrompt(Canvas hud, TMP_FontAsset font)
         {
