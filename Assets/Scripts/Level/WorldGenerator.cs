@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using RUSH.Enemies.Common;
 using RUSH.Enemies.Threats;
+using RUSH.Enemies.WormSwarm.Gameplay;
+using RUSH.Saving;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
@@ -36,6 +38,9 @@ namespace RUSH.Level
         public bool Generated => root != null;
         public IReadOnlyList<Vector3> ZombiePositions => zombiePositions;
         public IReadOnlyList<Vector3> ThreatPositions => threats?.Positions ?? Array.Empty<Vector3>();
+        internal IReadOnlyList<Enemy> Zombies => zombies;
+        internal IReadOnlyList<Monster> Monsters => threats?.Monsters ?? Array.Empty<Monster>();
+        internal IReadOnlyList<WormSwarmController> Swarms => threats?.Swarms ?? Array.Empty<WormSwarmController>();
         public IReadOnlyList<string> SkipReasons => threats?.SkipReasons ?? Array.Empty<string>();
 
         public int ZombieCount
@@ -86,9 +91,16 @@ namespace RUSH.Level
         void OnEnable()
         {
             if (Application.IsPlaying(gameObject))
-                Generate(randomizeOnPlay ? Guid.NewGuid().GetHashCode() : seed);
+                Generate(StartingSeed());
             else
                 EditModeEnabled?.Invoke(this);
+        }
+
+        int StartingSeed()
+        {
+            SaveData save = SaveSystem.Pending;
+            if (save != null && save.scene == gameObject.scene.name) return save.seed;
+            return randomizeOnPlay ? Guid.NewGuid().GetHashCode() : seed;
         }
 
         void OnDisable() => Clear();
