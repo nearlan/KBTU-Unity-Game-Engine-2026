@@ -45,11 +45,11 @@ namespace RUSH.Enemies.Threats
             torso.Pose(pitch - 4f * Hit, 4f * sway, 7f * sway,
                 new Vector3(.058f * sway, .009f * breath + .024f * bob - drop,
                     -.075f * wind + .065f * charge - .068f * impact - .025f * Hit));
-            head.Pose(1.3f * breath + 9f * wind + 6f * charge + 11f * stun + 5f * recover - 7f * Hit,
-                -9f * sway, -5f * sway);
+            head.Pose(7f + 1.3f * breath + 9f * wind + 6f * charge + 11f * stun + 5f * recover - 7f * Hit,
+                -9f * sway, -5f * sway - 5f * (1f - charge));
             shield.Pose(5f * wind + 16f * charge + 3f * recover + 7f * stun,
                 2f * sway, 4f * sway);
-            Glow = 1f + 1.65f * wind + .8f * charge - .55f * stun;
+            Glow = .66f + 1.65f * wind + .8f * charge - .55f * stun;
 
             float stance = Mathf.Lerp(.49f, .23f, charge);
             float travel = Mathf.Min(.64f, GaitSpeed / Cadence * stance) * run;

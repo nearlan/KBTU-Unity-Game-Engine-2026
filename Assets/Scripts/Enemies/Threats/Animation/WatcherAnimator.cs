@@ -58,20 +58,20 @@ namespace RUSH.Enemies.Threats
             pelvis.Pose(0f, 5f * stride, 2f * swing,
                 new Vector3(.035f * swing, -.006f + .006f * breath - drop + .023f * move * Mathf.Cos(2f * Tau * Cycle),
                     -.055f * wind + .14f * attack));
-            torso.Pose(9f * move - 10f * wind + 26f * attack + 11f * recover - 8f * Hit,
+            torso.Pose(10f + 9f * move - 10f * wind + 26f * attack + 11f * recover - 8f * Hit,
                 -8f * stride, -2f * swing);
             chest.Pose(2f * breath + 4f * wind + 8f * attack, -4f * stride, 2f * Hit);
-            neck.Pose(4f * move - 7f * wind + 9f * attack, 3f * swing);
-            head.Pose(-5f * move + 9f * wind - 9f * attack - 11f * Hit,
-                2f * stride, 6f * wind + 2f * breath);
+            neck.Pose(11f + 4f * move - 7f * wind + 9f * attack, 3f * swing);
+            head.Pose(-18f - 5f * move + 9f * wind - 9f * attack - 11f * Hit,
+                2f * stride, -16f + 14f * wind + 1.25f * breath);
             upperJaw.Pose(-22f * jaw);
             lowerJaw.Pose(49f * jaw);
-            Glow = 1f + 2.1f * wind + .6f * attack;
+            Glow = .52f + 2.1f * wind + .6f * attack;
 
             float reach = -25f * wind - 91f * attack - 21f * recover;
             float spread = 6f + 25f * wind + 8f * attack;
-            armLeft.Pose(reach + 31f * swing, -4f * wind, -spread);
-            armRight.Pose(reach - 31f * swing, 4f * wind, spread);
+            armLeft.Pose(reach - 14f + 15f * swing, -4f * wind, -spread);
+            armRight.Pose(reach + 8f - 11f * swing, 4f * wind, spread);
             elbowLeft.Pose(-8f - 13f * move - 13f * swing - 28f * wind + 9f * attack, 0f, 5f * wind);
             elbowRight.Pose(-8f - 13f * move + 13f * swing - 28f * wind + 9f * attack, 0f, -5f * wind);
             handLeft.Pose(7f * swing + 18f * wind - 23f * attack, -9f * wind);

@@ -49,10 +49,11 @@ namespace RUSH.Enemies.Threats
                 new Vector3(0f, .012f * pulse + .025f * wind - .041f * attack, -.032f * wind));
             abdomen.Scale = Vector3.Scale(abdomen.Rest.Scale,
                 new Vector3(1f + expansion * .8f, 1f + expansion, 1f + expansion * .62f));
-            head.Pose(2f * pulse - 7f * wind + 9f * attack - 6f * Hit);
+            float twitch = Ease(.83f, .97f, Mathf.Sin(Clock * 4.7f) * Mathf.Cos(Clock * 1.65f)) * (1f - wind);
+            head.Pose(2f * pulse - 7f * wind + 9f * attack - 6f * Hit, -14f * twitch, 8f * twitch);
             fangLeft.Pose(-13f * wind + 9f * attack, -17f * wind + 5f * attack, -6f * wind);
             fangRight.Pose(-13f * wind + 9f * attack, 17f * wind - 5f * attack, 6f * wind);
-            Glow = .83f + .38f * pulse + wind * (1.55f + 2.4f * pulse) + .7f * attack;
+            Glow = .27f + .19f * pulse + wind * (1.55f + 2.4f * pulse) + .7f * attack;
 
             float travel = Mathf.Min(.47f, Speed * .46f / Cadence) * move;
             for (int i = 0; i < legs.Length; i++)

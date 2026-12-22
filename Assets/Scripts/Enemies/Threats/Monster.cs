@@ -34,6 +34,7 @@ namespace RUSH.Enemies.Threats
         private Collider targetCollider;
         private Vector3 previousPosition;
         private float measuredSpeed;
+        private Vector3 movementVelocity;
         private float nextRepathTime;
         private float alertedUntil = float.NegativeInfinity;
         private bool aware;
@@ -141,6 +142,15 @@ namespace RUSH.Enemies.Threats
 
             foreach (Collider part in GetComponentsInChildren<Collider>(true))
                 part.enabled = false;
+
+            if (Body && Body.IsBuilt)
+            {
+                if (monsterAnimator) monsterAnimator.enabled = false;
+                Body.SetGlow(0f);
+                var rig = new MonsterRagdoll(Body);
+                Body.BuildRagdoll(rig);
+                rig.Release(killingBlow, movementVelocity, Target);
+            }
 
             Destroy(gameObject, Mathf.Max(corpseLifetime, deathDuration));
         }
@@ -272,7 +282,8 @@ namespace RUSH.Enemies.Threats
         private void ReportSpeed(float deltaTime)
         {
             Vector3 position = transform.position;
-            float current = Flatten(position - previousPosition).magnitude / deltaTime;
+            movementVelocity = Vector3.ClampMagnitude(Flatten(position - previousPosition) / deltaTime, 12f);
+            float current = movementVelocity.magnitude;
             previousPosition = position;
             measuredSpeed = Mathf.Lerp(measuredSpeed, current, 1f - Mathf.Exp(-SpeedSmoothing * deltaTime));
             monsterAnimator.SetSpeed(measuredSpeed);

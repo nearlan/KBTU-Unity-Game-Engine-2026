@@ -89,6 +89,7 @@ namespace RUSH.Enemies.Threats
         }
 
         protected abstract void Build();
+        internal abstract void BuildRagdoll(MonsterRagdoll rig);
 
         private Mesh Own(Mesh mesh)
         {
@@ -151,6 +152,13 @@ namespace RUSH.Enemies.Threats
             Material material, Color tint, Vector3 euler = default)
         {
             return Piece(label, parent, plate, material, tint, center, Quaternion.Euler(euler), radii);
+        }
+
+        protected void Spur(string label, Transform parent, Vector3 root, Vector3 bend, Vector3 tip,
+            float radius, Color tint, bool ridged = false)
+        {
+            var mesh = Own(MonsterMeshes.CurvedBone(Vector3.zero, bend - root, tip - root, radius, ridged));
+            Piece(label, parent, mesh, boneMaterial, tint, root, Quaternion.identity, Vector3.one);
         }
 
         public void Flash()

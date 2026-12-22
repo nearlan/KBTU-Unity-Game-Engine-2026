@@ -32,6 +32,53 @@ namespace RUSH.Enemies.Threats
             }, 8);
         }
 
+        // Transport the cross-section along a quadratic curve without flipping its seam.
+        public static Mesh CurvedBone(Vector3 start, Vector3 control, Vector3 tip, float radius, bool ridged)
+        {
+            const int sides = 9;
+            int rings = ridged ? 24 : 8;
+            var vertices = new List<Vector3>(rings * sides + 2);
+            var triangles = new List<int>(rings * sides * 6);
+            Vector3 tangent = (control - start).normalized;
+            Vector3 normal = Vector3.Cross(tangent, tip - start).normalized;
+            if (normal.sqrMagnitude < .5f)
+                normal = Vector3.Cross(tangent, Mathf.Abs(tangent.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            for (int i = 0; i < rings; i++)
+            {
+                float t = (float)i / rings;
+                Vector3 a = Vector3.Lerp(start, control, t);
+                Vector3 b = Vector3.Lerp(control, tip, t);
+                Vector3 centre = Vector3.Lerp(a, b, t);
+                Vector3 next = (b - a).normalized;
+                normal = Quaternion.FromToRotation(tangent, next) * normal;
+                tangent = next;
+                Vector3 lateral = Vector3.Cross(tangent, normal);
+                float width = radius * Mathf.Pow(1 - t, .74f);
+                if (ridged && i % 3 == 1) width *= 1.13f;
+                for (int j = 0; j < sides; j++)
+                {
+                    float angle = j * (Mathf.PI * 2 / sides);
+                    vertices.Add(centre + width * (Mathf.Cos(angle) * normal + Mathf.Sin(angle) * lateral));
+                    if (i == 0) continue;
+                    int u = (i - 1) * sides + j;
+                    int v = (i - 1) * sides + (j + 1) % sides;
+                    Triangle(triangles, u, v, v + sides);
+                    Triangle(triangles, u, v + sides, u + sides);
+                }
+            }
+            int cap = vertices.Count;
+            vertices.Add(start);
+            vertices.Add(tip);
+            int last = cap - sides;
+            for (int j = 0; j < sides; j++)
+            {
+                int k = (j + 1) % sides;
+                Triangle(triangles, cap, k, j);
+                Triangle(triangles, last + j, last + k, cap + 1);
+            }
+            return Finish("Threat curved bone", vertices, triangles);
+        }
+
         private static Mesh Revolve(string label, Vector2[] profile, int sides)
         {
             var vertices = new List<Vector3>(profile.Length * sides);
