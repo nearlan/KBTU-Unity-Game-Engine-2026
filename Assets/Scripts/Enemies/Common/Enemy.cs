@@ -16,6 +16,7 @@ namespace RUSH.Enemies.Common
         private EnemyChaser chaser;
         private EnemyAttack attack;
         private Ragdoll ragdoll;
+        private Transform player;
 
         protected override void Awake()
         {
@@ -34,7 +35,8 @@ namespace RUSH.Enemies.Common
             if (targetObject == null || !targetObject.TryGetComponent(out Entity target))
                 return;
 
-            chaser.SetTarget(target.transform);
+            player = target.transform;
+            chaser.SetTarget(player);
             attack.SetTarget(target);
         }
 
@@ -54,13 +56,14 @@ namespace RUSH.Enemies.Common
 
         protected override void Die(DamageInfo killingBlow)
         {
+            var velocity = GetComponent<UnityEngine.AI.NavMeshAgent>().velocity;
             chaser.Stop();
             attack.enabled = false;
 
             if (enemyAudio != null)
                 enemyAudio.PlayDeath();
 
-            ragdoll.Activate(killingBlow.Direction * deathImpulse, killingBlow.Point);
+            ragdoll.Activate(killingBlow.Direction * deathImpulse, killingBlow.Point, velocity, player);
         }
     }
 }

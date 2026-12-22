@@ -14,6 +14,8 @@ namespace RUSH.Enemies.Common
         private Transform targetTransform;
         private float nextAttackTime;
 
+        public event System.Action Attacked;
+
         private void Update()
         {
             if (target == null || target.IsDead || Time.time < nextAttackTime)
@@ -26,6 +28,7 @@ namespace RUSH.Enemies.Common
                 return;
 
             nextAttackTime = Time.time + cooldown;
+            Attacked?.Invoke();
             target.TakeDamage(new DamageInfo(damage, targetTransform.position, offset.normalized, gameObject));
         }
 
