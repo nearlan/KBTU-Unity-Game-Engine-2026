@@ -37,6 +37,9 @@ namespace RUSH.UI.Menus
             if (settingsButton != null)
                 settingsButton.onClick.AddListener(HandleSettingsClicked);
 
+            if (settingsPanel != null)
+                settingsPanel.Closed += RestoreSettingsFocus;
+
             if (quitButton != null)
                 quitButton.onClick.AddListener(HandleQuitClicked);
         }
@@ -52,6 +55,9 @@ namespace RUSH.UI.Menus
             if (settingsButton != null)
                 settingsButton.onClick.RemoveListener(HandleSettingsClicked);
 
+            if (settingsPanel != null)
+                settingsPanel.Closed -= RestoreSettingsFocus;
+
             if (quitButton != null)
                 quitButton.onClick.RemoveListener(HandleQuitClicked);
         }
@@ -66,6 +72,10 @@ namespace RUSH.UI.Menus
                 settingsPanel.Hide();
 
             RefreshContinueButton();
+            if (continueButton != null && continueButton.interactable)
+                continueButton.Select();
+            else if (newGameButton != null)
+                newGameButton.Select();
 
             if (fadeOverlay != null)
             {
@@ -120,6 +130,12 @@ namespace RUSH.UI.Menus
 
             // Future hook: reset active save slot before starting a new game.
             StartCoroutine(LoadGameplaySceneRoutine());
+        }
+
+        private void RestoreSettingsFocus()
+        {
+            if (!isTransitioning && settingsButton != null)
+                settingsButton.Select();
         }
 
         private void HandleSettingsClicked()

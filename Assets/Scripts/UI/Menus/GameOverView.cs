@@ -28,6 +28,7 @@ namespace RUSH.UI.Menus
         private bool buttonsBuilt;
         private float labelTimer;
         private TMP_Text survivalTimeText;
+        private Button restartButton;
 
         private void Awake()
         {
@@ -102,6 +103,7 @@ namespace RUSH.UI.Menus
             {
                 labelGroup.interactable = true;
                 labelGroup.blocksRaycasts = true;
+                restartButton.Select();
             }
         }
 
@@ -155,7 +157,7 @@ namespace RUSH.UI.Menus
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            Button restartButton = CreateButton("RestartButton", "НАЧАТЬ ЗАНОВО", rect, font, true);
+            restartButton = CreateButton("RestartButton", "НАЧАТЬ ЗАНОВО", rect, font, true);
             restartButton.onClick.AddListener(HandleRestartClicked);
 
             Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", rect, font, false);

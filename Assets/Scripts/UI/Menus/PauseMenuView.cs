@@ -46,6 +46,8 @@ namespace RUSH.UI.Menus
         private GameObject settingsPanel;
         private TMP_Text survivalTimeLabel;
         private Button saveButton;
+        private Button resumeButton;
+        private Button settingsButton;
         private TMP_Text saveBadgeText;
         private Slider volumeSlider;
         private TMP_Text volumeValueLabel;
@@ -188,10 +190,8 @@ namespace RUSH.UI.Menus
                 survivalTimeLabel.text = $"ВРЕМЯ ВЫЖИВАНИЯ  {FormatSurvivalTime(Time.timeSinceLevelLoad)}";
 
             RefreshSaveButtonState();
-            ShowMainPausePanel();
-
-            if (canvasRoot != null)
-                canvasRoot.SetActive(true);
+            canvasRoot.SetActive(true);
+            resumeButton.Select();
         }
 
         public void Resume()
@@ -253,6 +253,8 @@ namespace RUSH.UI.Menus
 
             if (settingsPanel != null)
                 settingsPanel.SetActive(true);
+
+            volumeSlider.Select();
         }
 
         private void ShowMainPausePanel()
@@ -262,6 +264,8 @@ namespace RUSH.UI.Menus
 
             if (mainPanel != null)
                 mainPanel.SetActive(true);
+
+            settingsButton.Select();
         }
 
         private void HandleMainMenuClicked()
@@ -492,13 +496,13 @@ namespace RUSH.UI.Menus
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            Button resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
+            resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
             resumeButton.onClick.AddListener(Resume);
 
             saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", listRect, false, "СКОРО", out saveBadgeText);
             saveButton.onClick.AddListener(HandleSaveClicked);
 
-            Button settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
+            settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
             settingsButton.onClick.AddListener(HandleSettingsClicked);
 
             Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", listRect, false, null, out _);

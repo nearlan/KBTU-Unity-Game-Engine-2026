@@ -16,6 +16,7 @@ namespace RUSH.UI.Menus
         [SerializeField] private Button closeButton;
 
         public bool IsVisible => gameObject.activeSelf;
+        public event System.Action Closed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void ApplySavedSettingsOnStartup()
@@ -55,11 +56,17 @@ namespace RUSH.UI.Menus
         {
             SyncControlsFromCurrentState();
             gameObject.SetActive(true);
+            if (volumeSlider != null)
+                volumeSlider.Select();
         }
 
         public void Hide()
         {
+            if (!IsVisible)
+                return;
+
             gameObject.SetActive(false);
+            Closed?.Invoke();
         }
 
         public void ToggleVisibility()
