@@ -1,0 +1,504 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TestTools;
+
+namespace RUSH.Enemies.Threats.Tests
+{
+    public class ThreatMechanicsTests
+    {
+        const float TrapRadius = 2.2f;
+        const float WatcherStrikeRange = 2.2f;
+        static readonly Vector3 Origin = new Vector3(1500, 120, 1500);
+
+        GameObject root;
+        Transform player;
+        Transform view;
+        MonoBehaviour movement;
+        IThreatSlowable slow;
+        NavMeshData data;
+        NavMeshDataInstance instance;
+        Keyboard keyboard;
+        InputSettings.BackgroundBehavior backgroundBehavior;
+        InputSettings.EditorInputBehaviorInPlayMode editorInput;
+        bool runInBackground;
+        float speed;
+
+        [UnitySetUp]
+        public IEnumerator Setup()
+        {
+            speed = Time.timeScale;
+            runInBackground = Application.runInBackground;
+            backgroundBehavior = InputSystem.settings.backgroundBehavior;
+            editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            Application.runInBackground = true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            keyboard = InputSystem.AddDevice<Keyboard>("Threat test keyboard");
+
+            yield return VillageThreatTests.Load();
+            Time.timeScale = 1;
+            VillageThreatTests.World.Clear();
+            yield return null;
+            root = new GameObject("Threat test arena");
+            Box(Origin - Vector3.up * .5f, new Vector3(40, 1, 40));
+            data = VillageThreatTests.BuildNavMesh(Origin, new Vector3(40, 1, 40));
+            Assert.IsNotNull(data);
+            instance = NavMesh.AddNavMeshData(data);
+            Assert.IsTrue(instance.valid);
+
+            player = GameObject.FindWithTag("Player").transform;
+            slow = player.GetComponent<IThreatSlowable>();
+            movement = (MonoBehaviour)slow;
+            movement.enabled = false;
+            ((MonoBehaviour)player.GetComponent("PlayerLook")).enabled = false;
+            var camera = player.GetComponentInChildren<Camera>();
+            view = (camera ? camera : Camera.main).transform;
+            player.rotation = Quaternion.identity;
+            Move(Origin);
+        }
+
+        void Move(Vector3 position)
+        {
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.position = position + Vector3.up * .08f;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        void HoldRight(bool held)
+        {
+            InputSystem.QueueStateEvent(keyboard, held ? new KeyboardState(Key.D) : new KeyboardState());
+        }
+
+        void LookAway() => view.rotation = Quaternion.LookRotation(Vector3.back);
+
+        void LookAt(Transform body) => view.LookAt(body.position + Vector3.up * 1.4f);
+
+        Transform Box(Vector3 position, Vector3 size)
+        {
+            var box = new GameObject("Collider", typeof(BoxCollider)).transform;
+            box.SetParent(root.transform);
+            box.position = position;
+            box.localScale = size;
+            Physics.SyncTransforms();
+            return box;
+        }
+
+        IThreat Spawn(string kind, Vector3 offset)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/Threats/{kind}.prefab");
+            var enemy = Object.Instantiate(prefab, Origin + offset,
+                Quaternion.LookRotation(-offset), root.transform).GetComponent<IThreat>();
+            enemy.SetTarget(player);
+            return enemy;
+        }
+
+        IThreat Spawn(string kind, float distance) => Spawn(kind, Vector3.forward * distance);
+
+        IThreat PassiveWeaver()
+        {
+            var weaver = Spawn("Weaver", 9);
+            Configure(weaver, "maxOwnTraps", 0);
+            return weaver;
+        }
+
+        static void Configure(object component, string name, float value)
+        {
+            var serialized = new SerializedObject((Object)component);
+            var property = serialized.FindProperty(name);
+            Assert.IsNotNull(property, name);
+            if (property.propertyType == SerializedPropertyType.Integer) property.intValue = (int)value;
+            else property.floatValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        MonoBehaviour PlayerEntity()
+        {
+            var entity = player.GetComponents<MonoBehaviour>()
+                .SingleOrDefault(m => m && m.GetType().FullName == "RUSH.Players.Player");
+            Assert.IsNotNull(entity, "Player entity is missing");
+            return entity;
+        }
+
+        static float Health(object entity) => VillageThreatTests.Get<float>(entity, "CurrentHealth");
+
+        static float Flat(Vector3 a, Vector3 b) => Vector3.ProjectOnPlane(a - b, Vector3.up).magnitude;
+
+        void Fire(Vector3 from, Vector3 to)
+        {
+            var weapon = player.GetComponentsInChildren<MonoBehaviour>(true)
+                .FirstOrDefault(m => m && m.GetType().Name == "Weapon");
+            Assert.IsNotNull(weapon, "Player has no starting weapon");
+            Physics.SyncTransforms();
+            weapon.GetType().GetMethod("Fire").Invoke(weapon, new object[] { new Ray(from, (to - from).normalized) });
+        }
+
+        static IEnumerator Until(System.Func<bool> condition, string reason, float seconds = 5)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (!condition() && Time.realtimeSinceStartup < end) yield return null;
+            Assert.IsTrue(condition(), reason);
+        }
+
+        static IThreatTrap[] Traps() => VillageThreatTests.Behaviours().OfType<IThreatTrap>().ToArray();
+
+        IEnumerator SidestepCharge(IThreat ram)
+        {
+            movement.enabled = true;
+            yield return Until(() => ram.Phase == ThreatPhase.Windup, "Ram did not prepare a charge");
+            yield return new WaitForSeconds(.8f);
+            Assert.AreEqual(ThreatPhase.Windup, ram.Phase, "No reaction time left");
+            var body = ((Component)ram).transform;
+            var locked = body.forward;
+            float start = player.position.x;
+            HoldRight(true);
+            yield return Until(() => ram.Phase == ThreatPhase.Attack, "Ram did not charge");
+            Assert.Less(Vector3.Angle(locked, body.forward), 1f, "Charge direction changed after the lock");
+            yield return Until(() => ram.Phase != ThreatPhase.Attack, "Charge never ended");
+            HoldRight(false);
+            Assert.Greater(player.position.x - start, 1f, "Virtual input did not move the player");
+            Assert.Zero(ram.HitsLanded, "Walking sideways did not avoid the charge");
+        }
+
+        [UnityTest]
+        public IEnumerator RamDodgedByWalkingFromMinimumDistance()
+        {
+            var ram = Spawn("Ram", 4.1f);
+            yield return SidestepCharge(ram);
+            Assert.AreEqual(ThreatPhase.Recover, ram.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator RamBlockedByWallThenStunned([Values(3f, .45f)] float height)
+        {
+            var wall = Box(Origin + new Vector3(0, height * .5f, 4), new Vector3(12, height, .5f));
+            var ram = Spawn("Ram", 8);
+            yield return new WaitForSeconds(.45f);
+            Assert.AreNotEqual(ThreatPhase.Windup, ram.Phase, "Charge started through an obstacle");
+            wall.position = Origin + new Vector3(0, height * .5f, -3);
+            Physics.SyncTransforms();
+            yield return SidestepCharge(ram);
+            Assert.AreEqual(ThreatPhase.Stunned, ram.Phase, "Wall did not stun ram");
+            Assert.Greater(((Component)ram).transform.position.z, Origin.z - 2.75f, "Ram passed through the wall");
+        }
+
+        [UnityTest]
+        public IEnumerator RamRefusesPassageNarrowerThanBody()
+        {
+            var post = Box(Origin + new Vector3(.75f, 1, 4), new Vector3(.2f, 2, 1));
+            var ram = Spawn("Ram", 8);
+            float end = Time.time + .6f;
+            while (Time.time < end)
+            {
+                yield return null;
+                Assert.AreNotEqual(ThreatPhase.Windup, ram.Phase, "Charge started through a narrow gap");
+                Assert.AreNotEqual(ThreatPhase.Attack, ram.Phase);
+            }
+            post.position = Origin + new Vector3(15, 1, -15);
+            Physics.SyncTransforms();
+            yield return Until(() => ram.Phase == ThreatPhase.Windup, "Clear lane did not allow a charge");
+        }
+
+        [UnityTest]
+        public IEnumerator RamHitsOnce()
+        {
+            var ram = Spawn("Ram", 8);
+            yield return Until(() => ram.HitsLanded > 0, "No contact");
+            yield return new WaitForSeconds(.6f);
+            Assert.AreEqual(1, ram.HitsLanded);
+        }
+
+        [UnityTest]
+        public IEnumerator RamShieldTakesWeaponHits()
+        {
+            var ram = Spawn("Ram", 8);
+            ((MonoBehaviour)ram).enabled = false;
+            yield return null;
+            var body = ((Component)ram).transform;
+            float health = Health(ram);
+            Fire(body.TransformPoint(new Vector3(2, 1.03f, .95f)), body.TransformPoint(new Vector3(0, 1.03f, .95f)));
+            Assert.Less(Health(ram), health, "Side shot passed through the shield");
+            health = Health(ram);
+            Fire(body.TransformPoint(new Vector3(0, 1.1f, 3)), body.TransformPoint(new Vector3(0, 1.1f, 0)));
+            Assert.Less(Health(ram), health, "Front shot passed through the shield");
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherInterruptedByGaze()
+        {
+            LookAway();
+            var watcher = Spawn("Watcher", 6);
+            yield return Until(() => watcher.Phase == ThreatPhase.Windup, "Watcher did not approach");
+            var body = ((Component)watcher).transform;
+            LookAt(body);
+            yield return Until(() => watcher.Phase == ThreatPhase.Frozen, "Gaze failed");
+            var stopped = body.position;
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual(ThreatPhase.Frozen, watcher.Phase);
+            Assert.Less(Vector3.Distance(stopped, body.position), .15f);
+            Assert.Zero(watcher.HitsLanded);
+            Box((body.position + player.position) * .5f + Vector3.up, new Vector3(6, 6, .15f));
+            yield return Until(() => watcher.Phase != ThreatPhase.Frozen, "Wall did not occlude gaze");
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherStrikesOnceWithoutWall()
+        {
+            LookAway();
+            var entity = PlayerEntity();
+            float health = Health(entity);
+            var watcher = Spawn("Watcher", 6);
+            yield return Until(() => watcher.Phase == ThreatPhase.Windup, "Watcher did not approach");
+            float started = Time.time;
+            Assert.Zero(watcher.HitsLanded);
+            Assert.AreEqual(health, Health(entity), "Player was hurt before the warning");
+            yield return Until(() => watcher.Phase != ThreatPhase.Windup, "Windup never ended");
+            Assert.AreEqual(ThreatPhase.Attack, watcher.Phase, "Unseen windup did not become an attack");
+            Assert.GreaterOrEqual(Time.time - started, .8f, "No reaction time before the strike");
+            Assert.AreEqual(1, watcher.HitsLanded, "Clear strike missed");
+            float wounded = Health(entity);
+            Assert.Less(wounded, health, "Strike did not hurt the player");
+            yield return Until(() => watcher.Phase == ThreatPhase.Recover, "Attack never ended");
+            Assert.AreEqual(1, watcher.HitsLanded);
+            Assert.AreEqual(wounded, Health(entity), "One attack hurt the player twice");
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherCannotStrikeThroughWall()
+        {
+            LookAway();
+            var entity = PlayerEntity();
+            float health = Health(entity);
+            var watcher = Spawn("Watcher", 6);
+            var body = ((Component)watcher).transform;
+            yield return Until(() => watcher.Phase == ThreatPhase.Windup, "Watcher did not approach");
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(ThreatPhase.Windup, watcher.Phase);
+            Box((body.position + player.position) * .5f + Vector3.up, new Vector3(6, 6, .15f));
+            yield return Until(() => watcher.Phase != ThreatPhase.Windup, "Windup never ended");
+            Assert.AreEqual(ThreatPhase.Attack, watcher.Phase, "Windup was interrupted before the strike");
+            Assert.Less(Flat(body.position, player.position), WatcherStrikeRange, "Player was out of reach");
+            yield return Until(() => watcher.Phase == ThreatPhase.Recover, "Attack never ended");
+            Assert.Zero(watcher.HitsLanded, "Watcher struck through the wall");
+            Assert.AreEqual(health, Health(entity), "Player was hurt through the wall");
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherFreezesWhenSeenDuringAttack()
+        {
+            LookAway();
+            var entity = PlayerEntity();
+            var watcher = Spawn("Watcher", 6);
+            var body = ((Component)watcher).transform;
+            yield return Until(() => watcher.Phase == ThreatPhase.Attack, "Watcher did not attack");
+            float attacked = Time.time;
+            Assert.AreEqual(1, watcher.HitsLanded);
+            float health = Health(entity);
+            LookAt(body);
+            int frame = Time.frameCount;
+            yield return Until(() => watcher.Phase != ThreatPhase.Attack, "Attack never ended");
+            Assert.AreEqual(ThreatPhase.Frozen, watcher.Phase, "Gaze did not stop the attack");
+            Assert.LessOrEqual(Time.frameCount - frame, 2, "Attack continued under the gaze");
+            var stopped = body.position;
+            yield return new WaitForSeconds(.6f);
+            Assert.AreEqual(ThreatPhase.Frozen, watcher.Phase);
+            Assert.Less(Vector3.Distance(stopped, body.position), .15f);
+            Assert.AreEqual(1, watcher.HitsLanded, "Frozen watcher struck again");
+            Assert.AreEqual(health, Health(entity));
+            LookAway();
+            yield return Until(() => watcher.Phase == ThreatPhase.Windup, "Watcher did not resume the hunt");
+            Assert.GreaterOrEqual(Time.time - attacked, 1.4f, "Gaze reset the attack cooldown");
+            Assert.AreEqual(1, watcher.HitsLanded);
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherMovesBehindAnotherMonster()
+        {
+            var cover = (MonoBehaviour)Spawn("Ram", 3);
+            cover.enabled = false;
+            cover.GetComponent<NavMeshAgent>().enabled = false;
+            cover.transform.localScale = Vector3.one * 2;
+            Physics.SyncTransforms();
+            var watcher = Spawn("Watcher", 8);
+            var body = ((Component)watcher).transform;
+            LookAt(body);
+            var start = body.position;
+            float end = Time.time + .4f;
+            while (Time.time < end)
+            {
+                yield return null;
+                Assert.AreNotEqual(ThreatPhase.Frozen, watcher.Phase, "Watcher was seen through another monster");
+            }
+            Assert.Greater(Flat(start, body.position), .3f, "Hidden watcher did not move");
+            cover.gameObject.SetActive(false);
+            LookAt(body);
+            yield return Until(() => watcher.Phase == ThreatPhase.Frozen, "Uncovered watcher ignored the gaze", 1);
+        }
+
+        [UnityTest]
+        public IEnumerator WeaverTrapEscapedByWalking()
+        {
+            movement.enabled = true;
+            var weaver = Spawn("Weaver", 9);
+            Configure(weaver, "trapCooldown", 30);
+            yield return Until(() => Traps().Length > 0, "Missing trap");
+            var trap = Traps().Single();
+            var center = ((Component)trap).transform.position;
+            Assert.Less(Flat(center, player.position), .2f, "Escape must start from the center");
+            Assert.IsFalse(trap.IsArmed);
+            yield return new WaitForSeconds(.25f);
+            HoldRight(true);
+            yield return Until(() => trap.IsArmed, "Trap never armed");
+            HoldRight(false);
+            Assert.Greater(Flat(center, player.position), TrapRadius, "Walking was too slow to leave the web");
+            Assert.IsFalse(trap.IsPlayerInside);
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            Assert.Zero(weaver.HitsLanded);
+
+            Move(center);
+            yield return Until(() => slow.SpeedMultiplier < 1f, "Web did not slow the player");
+            Assert.AreEqual(trap.PlayerSpeedMultiplier, slow.SpeedMultiplier);
+            HoldRight(true);
+            yield return Until(() => slow.SpeedMultiplier == 1f, "Slow persisted after walking out");
+            HoldRight(false);
+            Assert.IsTrue((Object)trap, "Trap expired before the player left");
+
+            Move(center);
+            yield return Until(() => slow.SpeedMultiplier < 1f, "Re-entering web did not slow player");
+            weaver.Damage(9999);
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            yield return null;
+            Assert.IsEmpty(Traps());
+        }
+
+        [UnityTest]
+        public IEnumerator CocoonDestroyedByWeapon([Values(false, true)] bool armed)
+        {
+            movement.enabled = true;
+            var weaver = PassiveWeaver();
+            yield return null;
+            var trap = VillageThreatTests.Deploy(weaver, Origin + Vector3.right * 1.5f);
+            var center = ((Component)trap).transform.position + Vector3.up * .45f;
+            if (armed)
+                yield return Until(() => slow.SpeedMultiplier < 1f, "Web did not slow the player");
+            else
+                yield return null;
+            Assert.AreEqual(armed, trap.IsArmed);
+            for (int i = 0; i < 30 && Traps().Length > 0; i++)
+            {
+                Fire(view.position, center);
+                yield return null;
+            }
+            Assert.IsEmpty(Traps(), "Weapon did not destroy the cocoon");
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            yield return new WaitForSeconds(1.6f);
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            Assert.AreEqual(armed ? 1 : 0, weaver.HitsLanded);
+        }
+
+        [UnityTest]
+        public IEnumerator OverlappingWebsUseStrongestSlow()
+        {
+            movement.enabled = true;
+            var weaver = PassiveWeaver();
+            yield return null;
+            var strong = VillageThreatTests.Deploy(weaver, Origin);
+            Configure(strong, "slowMultiplier", .3f);
+            var first = VillageThreatTests.Deploy(weaver, Origin + Vector3.right);
+            var second = VillageThreatTests.Deploy(weaver, Origin + Vector3.left);
+            var all = new[] { strong, first, second };
+            yield return Until(() => all.All(t => t.PlayerSpeedMultiplier < 1f), "Webs did not overlap");
+            Assert.AreEqual(.3f, slow.SpeedMultiplier, .001f);
+            strong.Damage(9999);
+            Assert.AreEqual(.5f, slow.SpeedMultiplier, .001f);
+            first.Damage(9999);
+            Assert.AreEqual(.5f, slow.SpeedMultiplier, .001f);
+            second.Damage(9999);
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+        }
+
+        [UnityTest]
+        public IEnumerator TrapLimitsAreReachedAndHeld([Values(1, 3)] int weavers)
+        {
+            var offsets = new[] { Vector3.forward, Vector3.right, Vector3.left };
+            for (int i = 0; i < weavers; i++)
+            {
+                var weaver = Spawn("Weaver", offsets[i] * 9);
+                Configure(weaver, "trapCooldown", .1f);
+                Configure(weaver, "trapSpread", 5);
+            }
+            int limit = Mathf.Min(weavers * 3, 6);
+            int most = 0;
+            float end = Time.time + 8.5f;
+            while (Time.time < end)
+            {
+                yield return null;
+                most = Mathf.Max(most, Traps().Length);
+                Assert.LessOrEqual(most, limit);
+            }
+            Assert.AreEqual(limit, most, "Limit was never reached");
+        }
+
+        [UnityTest]
+        public IEnumerator ExpiredWebReleasesPlayer()
+        {
+            movement.enabled = true;
+            var weaver = PassiveWeaver();
+            yield return null;
+            VillageThreatTests.Deploy(weaver, Origin);
+            yield return Until(() => slow.SpeedMultiplier < 1f, "Web did not slow the player");
+            yield return Until(() => Traps().Length == 0, "Web never expired", 12);
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            Assert.AreEqual(1, weaver.HitsLanded);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerDeathReleasesSlow()
+        {
+            movement.enabled = true;
+            var weaver = PassiveWeaver();
+            yield return null;
+            var trap = VillageThreatTests.Deploy(weaver, Origin);
+            yield return Until(() => slow.SpeedMultiplier < 1f, "Web did not slow the player");
+            int hits = weaver.HitsLanded;
+            var entity = PlayerEntity();
+            var takeDamage = entity.GetType().GetMethod("TakeDamage");
+            Assert.IsNotNull(takeDamage, "Player cannot take damage");
+            var damage = System.Activator.CreateInstance(takeDamage.GetParameters()[0].ParameterType,
+                9999f, player.position, Vector3.forward, null);
+            takeDamage.Invoke(entity, new[] { damage });
+            Assert.IsTrue(VillageThreatTests.Get<bool>(entity, "IsDead"));
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            Time.timeScale = 1;
+            yield return Until(() => trap.PlayerSpeedMultiplier == 1f && !trap.IsPlayerInside,
+                "Web kept a dead player");
+            Assert.AreEqual(1f, slow.SpeedMultiplier);
+            Assert.AreEqual(hits, weaver.HitsLanded);
+        }
+
+        [UnityTearDown]
+        public IEnumerator Cleanup()
+        {
+            Time.timeScale = speed;
+            if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+            keyboard = null;
+            InputSystem.settings.backgroundBehavior = backgroundBehavior;
+            InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
+            Application.runInBackground = runInBackground;
+            if (root) Object.Destroy(root);
+            yield return null;
+            if (instance.valid) instance.Remove();
+            if (data) Object.Destroy(data);
+        }
+    }
+}
+#endif
