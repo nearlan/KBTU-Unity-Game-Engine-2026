@@ -1,11 +1,9 @@
-using System.Collections;
 using RUSH.Core.Combat;
 using RUSH.Players.Animation;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
 using RUSH.Weapons;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace RUSH.Players
 {
@@ -13,7 +11,6 @@ namespace RUSH.Players
     public class Player : Entity
     {
         [SerializeField] private PlayerArms arms;
-        [SerializeField, Min(0f)] private float restartDelay = 3f;
 
         private PlayerMovement movement;
         private PlayerLook look;
@@ -58,13 +55,6 @@ namespace RUSH.Players
             look.enabled = false;
             weapons.enabled = false;
             enabled = false;
-            StartCoroutine(RestartAfterDelay());
-        }
-
-        private IEnumerator RestartAfterDelay()
-        {
-            yield return new WaitForSeconds(restartDelay);
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }
 }
