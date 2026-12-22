@@ -1,24 +1,24 @@
 using System.Linq;
 using RUSH.Players;
-using RUSH.UI;
+using RUSH.Players.Interaction;
+using RUSH.Players.Movement;
+using RUSH.UI.HUD;
+using RUSH.UI.Menus;
 using RUSH.Weapons;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace RUSH.EditorTools
+namespace RUSH.Editor
 {
     public static class SyntyHudBuilder
     {
-        private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
-        private const string SyntyRoot = "Assets/Synty/InterfaceApocalypseHUD/";
-
-        private const string ScreenHudPath = SyntyRoot + "Prefabs/_PreMadeHUDs/Screen_HUD_Apocalypse_Minimal_01.prefab";
-        private const string DamageVignettePath = SyntyRoot + "Prefabs/FullscreenFX/FX_Apocalypse_Damage_Vignette_01.prefab";
-        private const string FadeToBlackPath = SyntyRoot + "Prefabs/FullscreenOverlays/Overlay_Apocalypse_FadeToBlack_01.prefab";
-        private const string HeaderLabelPath = SyntyRoot + "Prefabs/_CommonComponents/Label_Apocalypse_Header.prefab";
-        private const string StaminaIconPath = SyntyRoot + "Sprites/Icons_Map/ICON_Apocalpyse_Map_Lightning_01.png";
+        private const string ScreenHudPath = HudPrefab.SyntyRoot + "Prefabs/_PreMadeHUDs/Screen_HUD_Apocalypse_Minimal_01.prefab";
+        private const string DamageVignettePath = HudPrefab.SyntyRoot + "Prefabs/FullscreenFX/FX_Apocalypse_Damage_Vignette_01.prefab";
+        private const string FadeToBlackPath = HudPrefab.SyntyRoot + "Prefabs/FullscreenOverlays/Overlay_Apocalypse_FadeToBlack_01.prefab";
+        private const string HeaderLabelPath = HudPrefab.SyntyRoot + "Prefabs/_CommonComponents/Label_Apocalypse_Header.prefab";
+        private const string StaminaIconPath = HudPrefab.SyntyRoot + "Sprites/Icons_Map/ICON_Apocalpyse_Map_Lightning_01.png";
         private const string DamageClipPath = "Assets/Sounds/Impacts/S_WEP_Impact_Bullet_01.wav";
 
         private const string StatDialController = "AC_HUD_Apocalypse_Stat_Dial";
@@ -26,8 +26,8 @@ namespace RUSH.EditorTools
 
         private static readonly (string Prefab, string Icon)[] WeaponIcons =
         {
-            ("Assets/Prefabs/Weapons/AR_01.prefab", SyntyRoot + "Sprites/Icons_Weapons/ICON_SM_Wep_AssaultRifle_01_Underlay.png"),
-            ("Assets/Prefabs/Weapons/Handgun_03.prefab", SyntyRoot + "Sprites/Icons_Weapons/ICON_SM_Wep_Pistol_01_Underlay.png"),
+            ("Assets/Prefabs/Weapons/AR_01.prefab", HudPrefab.SyntyRoot + "Sprites/Icons_Weapons/ICON_SM_Wep_AssaultRifle_01_Underlay.png"),
+            ("Assets/Prefabs/Weapons/Handgun_03.prefab", HudPrefab.SyntyRoot + "Sprites/Icons_Weapons/ICON_SM_Wep_Pistol_01_Underlay.png"),
         };
 
         [MenuItem("Tools/RUSH/Build Synty HUD")]
@@ -45,16 +45,16 @@ namespace RUSH.EditorTools
 
             if (!EditorUtility.DisplayDialog(
                     "Synty HUD",
-                    $"Rebuild the HUD inside {PlayerPrefabPath}?\n\nAll current children of the HUD object will be replaced.",
+                    $"Rebuild the HUD inside {HudPrefab.PlayerPath}?\n\nAll current children of the HUD object will be replaced.",
                     "Build",
                     "Cancel"))
                 return;
 
             AssignWeaponIcons();
-            BuildPlayerHud();
+            HudPrefab.Edit(BuildPlayerHud);
             AssetDatabase.SaveAssets();
 
-            Debug.Log("[SyntyHudBuilder] HUD rebuilt in " + PlayerPrefabPath);
+            Debug.Log("[SyntyHudBuilder] HUD rebuilt in " + HudPrefab.PlayerPath);
         }
 
         private static void AssignWeaponIcons()
@@ -74,39 +74,28 @@ namespace RUSH.EditorTools
             }
         }
 
-        private static void BuildPlayerHud()
+        private static void BuildPlayerHud(GameObject root)
         {
-            GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            Transform hud = root.transform.Find("HUD");
+            if (hud == null)
+                throw new System.InvalidOperationException("HUD object not found in " + HudPrefab.PlayerPath);
 
-            try
-            {
-                Transform hud = root.transform.Find("HUD");
-                if (hud == null)
-                    throw new System.InvalidOperationException("HUD object not found in " + PlayerPrefabPath);
+            ClearHud(hud);
 
-                ClearHud(hud);
+            Player player = root.GetComponent<Player>();
+            PlayerWeaponHandler weaponHandler = root.GetComponent<PlayerWeaponHandler>();
+            PlayerMovement movement = root.GetComponent<PlayerMovement>();
+            PlayerStamina stamina = root.GetComponent<PlayerStamina>();
+            AudioSource audioSource = root.GetComponent<AudioSource>();
 
-                Player player = root.GetComponent<Player>();
-                PlayerWeaponHandler weaponHandler = root.GetComponent<PlayerWeaponHandler>();
-                PlayerMovement movement = root.GetComponent<PlayerMovement>();
-                PlayerStamina stamina = root.GetComponent<PlayerStamina>();
-                AudioSource audioSource = root.GetComponent<AudioSource>();
-
-                Transform screen = BuildScreenHud(hud);
-                BuildHealthAndStamina(screen, player, stamina);
-                BuildAmmo(screen, weaponHandler);
-                BuildCrosshair(screen, weaponHandler, movement);
-                BuildDamageFeedback(screen, player, audioSource);
-                BuildGameOver(hud, screen, player);
-                InventoryWindowBuilder.Build(root);
-                RemoveSampleScripts(hud);
-
-                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-            }
-            finally
-            {
-                PrefabUtility.UnloadPrefabContents(root);
-            }
+            Transform screen = BuildScreenHud(hud);
+            BuildHealthAndStamina(screen, player, stamina);
+            BuildAmmo(screen, weaponHandler);
+            BuildCrosshair(screen, weaponHandler, movement);
+            BuildDamageFeedback(screen, player, audioSource);
+            BuildGameOver(hud, screen, player);
+            InventoryWindowBuilder.Build(root);
+            RemoveSampleScripts(hud);
         }
 
         private static void ClearHud(Transform hud)

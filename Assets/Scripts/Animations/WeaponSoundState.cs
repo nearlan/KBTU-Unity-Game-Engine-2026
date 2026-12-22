@@ -1,4 +1,4 @@
-using RUSH.Players;
+using RUSH.Players.Animation;
 using RUSH.Weapons;
 using UnityEngine;
 

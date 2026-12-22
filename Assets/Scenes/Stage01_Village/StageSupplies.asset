@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: daab1e8d7c475fc41aa7b6a1a2789db3, type: 3}
+  m_Name: StageSupplies
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Level.StageSupplies
+  vehicle: {fileID: 4517289003729461897, guid: b673e78b6ab8a4d4ea5d2119b6724883, type: 3}
+  workbench: {fileID: 1615200825229143736, guid: 0a52e2c38fde5634092c49df52ae6f96, type: 3}
+  promptFont: {fileID: 11400000, guid: 2e498d1c8094910479dc3e1b768306a4, type: 2}
+  fuel: {fileID: 7814677638255738424, guid: c00285f88acd9d941a212dc33c082786, type: 3}
+  fuelCount: 3
+  minimumFuelDistance: 150
+  refuelSeconds: 3
+  minPickups: 100
+  maxPickups: 150
+  siteFraction: 0.7
+  spacing: 1.8
+  materials:
+  - item: {fileID: 11400000, guid: 9207712209b5916408a88af5d7d46902, type: 2}
+    siteWeight: 17
+    forestWeight: 53
+    maxStack: 3
+  - item: {fileID: 11400000, guid: b163846eebc20c54d8d3a11d7a64092c, type: 2}
+    siteWeight: 28
+    forestWeight: 16
+    maxStack: 2
+  - item: {fileID: 11400000, guid: b98403379ab4e9947b710c91feda4ac9, type: 2}
+    siteWeight: 27
+    forestWeight: 17
+    maxStack: 3
+  - item: {fileID: 11400000, guid: ef5ec995100b04d4fbc7543f2ce7bdb8, type: 2}
+    siteWeight: 21
+    forestWeight: 11
+    maxStack: 2
+  - item: {fileID: 11400000, guid: 8f52dc93494dd214083ed78865cef3e7, type: 2}
+    siteWeight: 7
+    forestWeight: 3
+    maxStack: 1

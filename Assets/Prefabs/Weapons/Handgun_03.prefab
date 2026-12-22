@@ -461,7 +461,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53a84174d27f2ee4b97a060523cb63cc, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.MuzzleFlash
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Effects.MuzzleFlash
   particlesPrefab: {fileID: 1778426596711909015, guid: 00ce255d333c57947940079d4f049784, type: 3}
   particleCount: 5
   lightPrefab: {fileID: 5648082319180079035, guid: 76038177f833cd549908984de5e74c45, type: 3}
@@ -738,7 +738,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: acd1d7154d201e040992bfde43d2ee26, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Firearm
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Firearms.Firearm
   slot: 1
   itemDefinition: {fileID: 11400000, guid: a000daee59fc2404e992e6a0456734cb, type: 2}
   armsController: {fileID: 22100000, guid: 257eac322a7afde43bfa9aa9e60baa84, type: 2}

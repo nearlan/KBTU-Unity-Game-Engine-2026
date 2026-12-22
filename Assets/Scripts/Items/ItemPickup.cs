@@ -1,4 +1,7 @@
-using RUSH.Core;
+using RUSH.Core.Interfaces;
+using RUSH.Items.Definitions;
+using RUSH.Players.Interaction;
+using ItemInventory = RUSH.Items.Inventory.Inventory;
 using UnityEngine;
 
 namespace RUSH.Items
@@ -13,12 +16,13 @@ namespace RUSH.Items
         public ItemDefinition Definition => definition;
         public int Count => count;
 
-        public static ItemPickup Spawn(ItemStack stack, Vector3 position, Quaternion rotation, Vector3 velocity)
+        public static ItemPickup Spawn(ItemStack stack, Vector3 position, Quaternion rotation, Vector3 velocity,
+            Transform parent = null)
         {
             if (stack.IsEmpty || stack.Definition.WorldPrefab == null)
                 return null;
 
-            ItemPickup pickup = Instantiate(stack.Definition.WorldPrefab, position, rotation);
+            ItemPickup pickup = Instantiate(stack.Definition.WorldPrefab, position, rotation, parent);
             pickup.definition = stack.Definition;
             pickup.count = stack.Count;
 
@@ -30,7 +34,10 @@ namespace RUSH.Items
 
         public bool Interact(GameObject interactor)
         {
-            if (definition == null || interactor == null || !interactor.TryGetComponent(out Inventory inventory))
+            if (definition == null || interactor == null || !interactor.TryGetComponent(out ItemInventory inventory))
+                return false;
+
+            if (interactor.TryGetComponent(out PlayerWeaponHandler handler) && handler.IsCarrying)
                 return false;
 
             int left = inventory.Add(definition, count);
