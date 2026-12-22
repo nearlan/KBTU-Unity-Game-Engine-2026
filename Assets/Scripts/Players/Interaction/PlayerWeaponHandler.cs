@@ -145,7 +145,7 @@ namespace RUSH.Players.Interaction
         {
             if (IsCarrying)
             {
-                if (input.DropPressed)
+                if (!inputBlocked && input.DropPressed)
                     arms.CarryPose.Lower();
                 return;
             }
