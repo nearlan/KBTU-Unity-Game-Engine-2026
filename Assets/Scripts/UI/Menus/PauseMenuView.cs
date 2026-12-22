@@ -26,7 +26,6 @@ namespace RUSH.UI.Menus
         private static readonly Color SliderTrackColor = new(0.16f, 0.17f, 0.15f, 1f);
 
         private Entity owner;
-        private PlayerInputReader inputReader;
         private PlayerLook look;
         private PlayerMovement movement;
         private PlayerWeaponHandler weapons;
@@ -171,9 +170,7 @@ namespace RUSH.UI.Menus
             Time.timeScale = 0f;
             AudioListener.pause = true;
 
-            if (inputReader != null)
-                inputReader.enabled = false;
-
+            // Keep held actions observable across pause while blocking their gameplay consumers.
             if (movement != null)
                 movement.InputBlocked = true;
 
@@ -219,9 +216,6 @@ namespace RUSH.UI.Menus
 
                 if (look != null)
                     look.InputBlocked = false;
-
-                if (inputReader != null)
-                    inputReader.enabled = true;
             }
         }
 
@@ -326,9 +320,6 @@ namespace RUSH.UI.Menus
             {
                 if (owner == null)
                     owner = player;
-
-                if (inputReader == null)
-                    inputReader = player.GetComponent<PlayerInputReader>();
 
                 if (look == null)
                     look = player.GetComponent<PlayerLook>();

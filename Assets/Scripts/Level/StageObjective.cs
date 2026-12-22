@@ -82,6 +82,8 @@ namespace RUSH.Level
 
         void Update()
         {
+            if (Time.timeScale == 0f) return;
+
             string hint = Evaluate();
             if (!prompt) return;
             var panel = prompt.transform.parent.gameObject;
