@@ -149,6 +149,7 @@ namespace RUSH.Enemies.Threats
                 Body.SetGlow(0f);
                 var rig = new MonsterRagdoll(Body);
                 Body.BuildRagdoll(rig);
+                Body.FollowRagdoll();
                 rig.Release(killingBlow, movementVelocity, Target);
             }
 

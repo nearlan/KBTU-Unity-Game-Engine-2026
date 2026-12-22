@@ -544,8 +544,8 @@ namespace RUSH.Enemies.Threats.Tests
             var actor = ((Component)enemy).gameObject;
             yield return null;
             var hitboxes = actor.GetComponentsInChildren<Collider>();
-            var renderers = actor.GetComponentsInChildren<MeshRenderer>();
-            var positions = renderers.Select(piece => piece.transform.position).ToArray();
+            var pieces = actor.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+            var positions = pieces.Select(piece => piece.position).ToArray();
             Assert.IsNotEmpty(positions);
             Assert.IsFalse(actor.GetComponentsInChildren<Rigidbody>().Any(b => !b.isKinematic));
             enemy.Damage(9999);
@@ -553,8 +553,8 @@ namespace RUSH.Enemies.Threats.Tests
             Assert.AreEqual(ThreatPhase.Dead, enemy.Phase);
             Assert.IsFalse(actor.GetComponent<NavMeshAgent>().enabled);
             Assert.IsTrue(hitboxes.All(c => !c.enabled));
-            for (int i = 0; i < renderers.Length; i++)
-                Assert.Less(Vector3.Distance(renderers[i].transform.position, positions[i]), .002f);
+            for (int i = 0; i < pieces.Length; i++)
+                Assert.Less(Vector3.Distance(pieces[i].position, positions[i]), .002f);
 
             var bones = actor.GetComponentsInChildren<Rigidbody>().Where(b => !b.isKinematic).ToArray();
             var joints = actor.GetComponentsInChildren<CharacterJoint>();

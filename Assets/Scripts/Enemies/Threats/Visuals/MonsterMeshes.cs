@@ -32,7 +32,6 @@ namespace RUSH.Enemies.Threats
             }, 8);
         }
 
-        // Transport the cross-section along a quadratic curve without flipping its seam.
         public static Mesh CurvedBone(Vector3 start, Vector3 control, Vector3 tip, float radius, bool ridged)
         {
             const int sides = 9;

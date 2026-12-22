@@ -29,15 +29,17 @@ namespace RUSH.Enemies.Threats
             }
         }
 
-        private readonly struct Surface
+        private sealed class Surface
         {
-            public readonly MeshRenderer Renderer;
+            public readonly Material Source;
             public readonly Color Tint;
             public readonly bool Glowing;
+            public readonly List<int> Triangles = new();
+            public Material Instance;
 
-            public Surface(MeshRenderer renderer, Color tint, bool glowing)
+            public Surface(Material source, Color tint, bool glowing)
             {
-                Renderer = renderer;
+                Source = source;
                 Tint = tint;
                 Glowing = glowing;
             }
@@ -51,10 +53,14 @@ namespace RUSH.Enemies.Threats
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly Color HitColor = new(1f, .34f, .21f, 1f);
         private const float FlashDuration = .14f;
+        private const float BoundsPadding = 1.2f;
         private readonly Dictionary<string, PartPose> parts = new();
         private readonly List<Surface> surfaces = new();
-        private readonly List<Mesh> meshes = new();
-        private MaterialPropertyBlock block;
+        private readonly List<Transform> bones = new();
+        private readonly List<Vector3> vertices = new();
+        private readonly List<Vector3> normals = new();
+        private readonly List<BoneWeight> weights = new();
+        private SkinnedMeshRenderer skin;
         private Mesh sphere;
         private Mesh limb;
         private Mesh spike;
@@ -78,24 +84,22 @@ namespace RUSH.Enemies.Threats
                 return;
             }
 
-            block = new MaterialPropertyBlock();
-            sphere = Own(MonsterMeshes.Sphere());
-            limb = Own(MonsterMeshes.Limb(.54f));
-            spike = Own(MonsterMeshes.Limb(.035f));
-            plate = Own(MonsterMeshes.Plate());
+            sphere = MonsterMeshes.Sphere();
+            limb = MonsterMeshes.Limb(.54f);
+            spike = MonsterMeshes.Limb(.035f);
+            plate = MonsterMeshes.Plate();
             VisualRoot = Joint("VisualRoot", transform, Vector3.zero);
             Build();
+            BuildSkin();
             Refresh(false);
+            Release(sphere);
+            Release(limb);
+            Release(spike);
+            Release(plate);
         }
 
         protected abstract void Build();
         internal abstract void BuildRagdoll(MonsterRagdoll rig);
-
-        private Mesh Own(Mesh mesh)
-        {
-            meshes.Add(mesh);
-            return mesh;
-        }
 
         public Transform Part(string partName) => parts[partName].Transform;
         public PartPose Rest(string partName) => parts[partName];
@@ -117,48 +121,112 @@ namespace RUSH.Enemies.Threats
             return joint;
         }
 
-        private Transform Piece(string label, Transform parent, Mesh mesh, Material material, Color tint,
+        private void Piece(Transform parent, Mesh mesh, Material material, Color tint,
             Vector3 position, Quaternion rotation, Vector3 scale)
         {
-            var node = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
-            node.layer = gameObject.layer;
-            Transform piece = node.transform;
-            piece.SetParent(parent, false);
-            piece.SetLocalPositionAndRotation(position, rotation);
-            piece.localScale = scale;
-            node.GetComponent<MeshFilter>().sharedMesh = mesh;
-            MeshRenderer renderer = node.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            surfaces.Add(new Surface(renderer, tint, material == glowMaterial));
-            return piece;
+            Matrix4x4 toRoot = transform.worldToLocalMatrix * parent.localToWorldMatrix * Matrix4x4.TRS(position, rotation, scale);
+            Matrix4x4 toNormal = toRoot.inverse.transpose;
+            int firstVertex = vertices.Count;
+            var weight = new BoneWeight { boneIndex0 = BoneIndex(parent), weight0 = 1f };
+            foreach (Vector3 vertex in mesh.vertices)
+            {
+                vertices.Add(toRoot.MultiplyPoint3x4(vertex));
+                weights.Add(weight);
+            }
+
+            foreach (Vector3 normal in mesh.normals)
+                normals.Add(toNormal.MultiplyVector(normal).normalized);
+
+            List<int> triangles = SurfaceFor(material, tint).Triangles;
+            foreach (int index in mesh.triangles)
+                triangles.Add(firstVertex + index);
         }
 
-        protected Transform Oval(string label, Transform parent, Vector3 center, Vector3 radii,
+        private int BoneIndex(Transform joint)
+        {
+            int index = bones.IndexOf(joint);
+            if (index >= 0) return index;
+            bones.Add(joint);
+            return bones.Count - 1;
+        }
+
+        private Surface SurfaceFor(Material material, Color tint)
+        {
+            foreach (Surface surface in surfaces)
+                if (surface.Source == material && surface.Tint == tint)
+                    return surface;
+
+            var added = new Surface(material, tint, material == glowMaterial);
+            surfaces.Add(added);
+            return added;
+        }
+
+        private void BuildSkin()
+        {
+            var mesh = new Mesh { name = name + " Body", hideFlags = HideFlags.DontSave, subMeshCount = surfaces.Count };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.boneWeights = weights.ToArray();
+            mesh.bindposes = bones.ConvertAll(bone => bone.worldToLocalMatrix * transform.localToWorldMatrix).ToArray();
+
+            var materials = new Material[surfaces.Count];
+            for (int i = 0; i < surfaces.Count; i++)
+            {
+                Surface surface = surfaces[i];
+                mesh.SetTriangles(surface.Triangles, i);
+                surface.Triangles.Clear();
+                surface.Instance = new Material(surface.Source) { hideFlags = HideFlags.DontSave };
+                materials[i] = surface.Instance;
+            }
+
+            mesh.RecalculateBounds();
+            Bounds bounds = mesh.bounds;
+            bounds.Expand(BoundsPadding);
+
+            var node = new GameObject("Skin") { layer = gameObject.layer };
+            node.transform.SetParent(VisualRoot, false);
+            skin = node.AddComponent<SkinnedMeshRenderer>();
+            skin.sharedMesh = mesh;
+            skin.bones = bones.ToArray();
+            skin.sharedMaterials = materials;
+            skin.localBounds = bounds;
+            vertices.Clear();
+            normals.Clear();
+            weights.Clear();
+        }
+
+        internal void FollowRagdoll()
+        {
+            if (skin) skin.updateWhenOffscreen = true;
+        }
+
+        protected void Oval(Transform parent, Vector3 center, Vector3 radii,
             Material material, Color tint, Vector3 euler = default)
         {
-            return Piece(label, parent, sphere, material, tint, center, Quaternion.Euler(euler), radii);
+            Piece(parent, sphere, material, tint, center, Quaternion.Euler(euler), radii);
         }
 
-        protected Transform Segment(string label, Transform parent, Vector3 start, Vector3 end,
+        protected void Segment(Transform parent, Vector3 start, Vector3 end,
             float radius, Material material, Color tint, bool pointed = false)
         {
             Vector3 direction = end - start;
-            return Piece(label, parent, pointed ? spike : limb, material, tint, start,
+            Piece(parent, pointed ? spike : limb, material, tint, start,
                 Quaternion.FromToRotation(Vector3.up, direction.normalized),
                 new Vector3(radius, direction.magnitude, radius));
         }
 
-        protected Transform Plate(string label, Transform parent, Vector3 center, Vector3 radii,
+        protected void Plate(Transform parent, Vector3 center, Vector3 radii,
             Material material, Color tint, Vector3 euler = default)
         {
-            return Piece(label, parent, plate, material, tint, center, Quaternion.Euler(euler), radii);
+            Piece(parent, plate, material, tint, center, Quaternion.Euler(euler), radii);
         }
 
-        protected void Spur(string label, Transform parent, Vector3 root, Vector3 bend, Vector3 tip,
+        protected void Spur(Transform parent, Vector3 root, Vector3 bend, Vector3 tip,
             float radius, Color tint, bool ridged = false)
         {
-            var mesh = Own(MonsterMeshes.CurvedBone(Vector3.zero, bend - root, tip - root, radius, ridged));
-            Piece(label, parent, mesh, boneMaterial, tint, root, Quaternion.identity, Vector3.one);
+            Mesh mesh = MonsterMeshes.CurvedBone(Vector3.zero, bend - root, tip - root, radius, ridged);
+            Piece(parent, mesh, boneMaterial, tint, root, Quaternion.identity, Vector3.one);
+            Release(mesh);
         }
 
         public void Flash()
@@ -186,35 +254,33 @@ namespace RUSH.Enemies.Threats
         private void Refresh(bool glowOnly)
         {
             float flash = flashRemaining / FlashDuration;
-            for (int i = 0; i < surfaces.Count; i++)
+            foreach (Surface surface in surfaces)
             {
-                Surface surface = surfaces[i];
-                if (glowOnly && !surface.Glowing) continue;
-                if (!surface.Renderer) continue;
-                block.Clear();
-                block.SetColor(BaseColorId, Color.Lerp(surface.Tint, HitColor, flash * .92f));
                 if (surface.Glowing)
                 {
                     Color emission = surface.Tint * (glowIntensity * 2.3f) + HitColor * (flash * 1.5f);
                     emission.a = 1f;
-                    block.SetColor(EmissionColorId, emission);
+                    surface.Instance.SetColor(EmissionColorId, emission);
                 }
-                surface.Renderer.SetPropertyBlock(block);
+
+                if (!glowOnly)
+                    surface.Instance.SetColor(BaseColorId, Color.Lerp(surface.Tint, HitColor, flash * .92f));
             }
         }
 
         protected virtual void OnDestroy()
         {
-            for (int i = 0; i < meshes.Count; i++)
-            {
-                Mesh mesh = meshes[i];
-                if (!mesh) continue;
-                if (Application.isPlaying) Destroy(mesh);
-                else DestroyImmediate(mesh);
-            }
-            meshes.Clear();
+            if (skin) Release(skin.sharedMesh);
+            foreach (Surface surface in surfaces)
+                Release(surface.Instance);
             surfaces.Clear();
             parts.Clear();
+        }
+
+        private static void Release(Object asset)
+        {
+            if (Application.isPlaying) Destroy(asset);
+            else DestroyImmediate(asset);
         }
     }
 }
