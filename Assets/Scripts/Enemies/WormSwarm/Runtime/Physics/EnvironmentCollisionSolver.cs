@@ -126,6 +126,27 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             return queries;
         }
 
+        public int Collect(Vector3 min, Vector3 max, ref Collider[] results)
+        {
+            if (!Enabled)
+                return 0;
+
+            Vector3 center = (min + max) * 0.5f;
+            Vector3 halfExtents = (max - min) * 0.5f;
+            int found;
+            while ((found = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, results, Quaternion.identity, mask, QueryTriggerInteraction.Ignore)) == results.Length)
+                results = new Collider[results.Length * 2];
+
+            int count = 0;
+            for (int i = 0; i < found; i++)
+            {
+                if (!IsIgnored(results[i]))
+                    results[count++] = results[i];
+            }
+
+            return count;
+        }
+
         public void Dispose()
         {
             if (probeObject == null)

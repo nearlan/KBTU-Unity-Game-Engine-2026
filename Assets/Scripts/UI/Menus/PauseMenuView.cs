@@ -26,7 +26,6 @@ namespace RUSH.UI.Menus
         private static readonly Color SliderTrackColor = new(0.16f, 0.17f, 0.15f, 1f);
 
         private Entity owner;
-        private PlayerInputReader inputReader;
         private PlayerLook look;
         private PlayerMovement movement;
         private PlayerWeaponHandler weapons;
@@ -46,6 +45,8 @@ namespace RUSH.UI.Menus
         private GameObject settingsPanel;
         private TMP_Text survivalTimeLabel;
         private Button saveButton;
+        private Button resumeButton;
+        private Button settingsButton;
         private TMP_Text saveBadgeText;
         private Slider volumeSlider;
         private TMP_Text volumeValueLabel;
@@ -169,9 +170,6 @@ namespace RUSH.UI.Menus
             Time.timeScale = 0f;
             AudioListener.pause = true;
 
-            if (inputReader != null)
-                inputReader.enabled = false;
-
             if (movement != null)
                 movement.InputBlocked = true;
 
@@ -188,10 +186,8 @@ namespace RUSH.UI.Menus
                 survivalTimeLabel.text = $"ВРЕМЯ ВЫЖИВАНИЯ  {FormatSurvivalTime(Time.timeSinceLevelLoad)}";
 
             RefreshSaveButtonState();
-            ShowMainPausePanel();
-
-            if (canvasRoot != null)
-                canvasRoot.SetActive(true);
+            canvasRoot.SetActive(true);
+            resumeButton.Select();
         }
 
         public void Resume()
@@ -219,29 +215,19 @@ namespace RUSH.UI.Menus
 
                 if (look != null)
                     look.InputBlocked = false;
-
-                if (inputReader != null)
-                    inputReader.enabled = true;
             }
         }
 
-        /// <summary>
-        /// Hook for the upcoming Save System. Return true once saving is wired up.
-        /// </summary>
         private bool CanSave()
         {
             return false;
         }
 
-        /// <summary>
-        /// Hook for the upcoming Save System. Trigger game save here once implemented.
-        /// </summary>
         private void HandleSaveClicked()
         {
             if (!CanSave())
                 return;
 
-            // TODO: Call SaveSystem.Save() here when the Save System is added.
         }
 
         private void HandleSettingsClicked()
@@ -253,6 +239,8 @@ namespace RUSH.UI.Menus
 
             if (settingsPanel != null)
                 settingsPanel.SetActive(true);
+
+            volumeSlider.Select();
         }
 
         private void ShowMainPausePanel()
@@ -262,6 +250,8 @@ namespace RUSH.UI.Menus
 
             if (mainPanel != null)
                 mainPanel.SetActive(true);
+
+            settingsButton.Select();
         }
 
         private void HandleMainMenuClicked()
@@ -322,9 +312,6 @@ namespace RUSH.UI.Menus
             {
                 if (owner == null)
                     owner = player;
-
-                if (inputReader == null)
-                    inputReader = player.GetComponent<PlayerInputReader>();
 
                 if (look == null)
                     look = player.GetComponent<PlayerLook>();
@@ -411,7 +398,6 @@ namespace RUSH.UI.Menus
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
 
-            // Dark backdrop covering the screen
             GameObject backdrop = new("Backdrop", typeof(RectTransform), typeof(Image));
             backdrop.layer = canvasRoot.layer;
             RectTransform backdropRect = (RectTransform)backdrop.transform;
@@ -492,13 +478,13 @@ namespace RUSH.UI.Menus
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            Button resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
+            resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
             resumeButton.onClick.AddListener(Resume);
 
             saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", listRect, false, "СКОРО", out saveBadgeText);
             saveButton.onClick.AddListener(HandleSaveClicked);
 
-            Button settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
+            settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
             settingsButton.onClick.AddListener(HandleSettingsClicked);
 
             Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", listRect, false, null, out _);
@@ -516,7 +502,6 @@ namespace RUSH.UI.Menus
 
             CreateDivider(panelRect, -96f);
 
-            // Volume row
             CreateText("VolumeLabel", "ГРОМКОСТЬ", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0.7f, 1f), new Vector2(0f, 1f), new Vector2(48f, -126f),
                 new Vector2(0f, 36f), bodyFont);
@@ -528,7 +513,6 @@ namespace RUSH.UI.Menus
             volumeSlider = CreateSlider(panelRect, -174f);
             volumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
 
-            // Fullscreen row
             CreateText("FullscreenLabel", "ПОЛНЫЙ ЭКРАН", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0.65f, 1f), new Vector2(0f, 1f), new Vector2(48f, -242f),
                 new Vector2(0f, 40f), bodyFont);
@@ -540,7 +524,6 @@ namespace RUSH.UI.Menus
             fullscreenToggle = CreateToggle(panelRect, -242f);
             fullscreenToggle.onValueChanged.AddListener(HandleFullscreenChanged);
 
-            // Back button
             GameObject backHolder = new("BackHolder", typeof(RectTransform), typeof(VerticalLayoutGroup));
             backHolder.layer = settingsPanel.layer;
             RectTransform backRect = (RectTransform)backHolder.transform;

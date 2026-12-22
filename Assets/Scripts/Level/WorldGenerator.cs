@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RUSH.Enemies.Common;
+using RUSH.Enemies.Threats;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
@@ -9,7 +10,7 @@ using UnityEngine.SceneManagement;
 namespace RUSH.Level
 {
     [ExecuteAlways, DefaultExecutionOrder(-1000)]
-    public sealed class WorldGenerator : MonoBehaviour
+    public sealed class WorldGenerator : MonoBehaviour, IThreatWorld
     {
         public WorldProfile profile;
         public CharacterController player;
@@ -33,14 +34,52 @@ namespace RUSH.Level
         public int InstanceCount => batches?.Count ?? 0;
         public Terrain Ground { get; private set; }
         public bool Generated => root != null;
+        public IReadOnlyList<Vector3> ZombiePositions => zombiePositions;
+        public IReadOnlyList<Vector3> ThreatPositions => threats?.Positions ?? Array.Empty<Vector3>();
+        public IReadOnlyList<string> SkipReasons => threats?.SkipReasons ?? Array.Empty<string>();
+
+        public int ZombieCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var zombie in zombies)
+                    if (zombie && !zombie.IsDead) count++;
+                return count;
+            }
+        }
+
+        public int ActiveSwarmSimulations
+        {
+            get
+            {
+                int count = 0;
+                foreach (var swarm in ThreatSpawner.ActiveSwarms())
+                    if (swarm.IsSpawned) count++;
+                return count;
+            }
+        }
+
+        public Transform SwarmTarget
+        {
+            get
+            {
+                foreach (var swarm in ThreatSpawner.ActiveSwarms())
+                    if (swarm.Target) return swarm.Target;
+                return null;
+            }
+        }
 
         readonly List<Transform> enemySpawns = new();
         readonly List<Vector3[]> trails = new();
+        readonly List<Enemy> zombies = new();
+        readonly List<Vector3> zombiePositions = new();
         GameObject root;
         TerrainData data;
         ForestBatches batches;
         NavMeshData navData;
         NavMeshDataInstance navInstance;
+        ThreatSpawner threats;
 
         public static event Action<WorldGenerator> EditModeEnabled;
 
@@ -69,8 +108,11 @@ namespace RUSH.Level
             Ground = null;
             PlayerSpawn = null;
             Objective = null;
+            threats = null;
             enemySpawns.Clear();
             trails.Clear();
+            zombies.Clear();
+            zombiePositions.Clear();
         }
 
         void Release(UnityEngine.Object obj)
@@ -79,6 +121,12 @@ namespace RUSH.Level
             if (Application.IsPlaying(gameObject)) Destroy(obj);
             else DestroyImmediate(obj);
         }
+
+        public void Regenerate(int worldSeed) => Generate(worldSeed);
+
+        public int Count(ThreatKind kind) => kind == ThreatKind.WormSwarm
+            ? ThreatSpawner.ActiveSwarms().Count
+            : threats?.Count(kind) ?? 0;
 
         public void Generate(int worldSeed)
         {
@@ -151,7 +199,12 @@ namespace RUSH.Level
                 Physics.SyncTransforms();
             }
             if (Application.IsPlaying(gameObject))
-                SpawnZombies(Child("Enemies", root.transform), worldSeed);
+            {
+                Transform enemies = Child("Enemies", root.transform);
+                SpawnZombies(enemies, worldSeed);
+                threats = new ThreatSpawner(this, enemies, worldSeed);
+                threats.Populate();
+            }
             if (vegetation) scatter.Vegetation(worldSeed);
             batches = scatter.Batches;
             RenderPipelineManager.beginCameraRendering += batches.Draw;
@@ -182,8 +235,11 @@ namespace RUSH.Level
                     float distance = 1.5f + (float)random.NextDouble() * profile.zombieSpread;
                     Vector3 point = marker.position + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * distance;
                     Quaternion facing = Quaternion.Euler(0, random.Next(360), 0);
-                    if (NavMesh.SamplePosition(point, out var hit, 2, NavMesh.AllAreas))
-                        Instantiate(profile.zombie, hit.position, facing, parent).name = $"Zombie - {marker.name[8..]}";
+                    if (!NavMesh.SamplePosition(point, out var hit, 2, NavMesh.AllAreas)) continue;
+                    Enemy zombie = Instantiate(profile.zombie, hit.position, facing, parent);
+                    zombie.name = $"Zombie - {marker.name[8..]}";
+                    zombies.Add(zombie);
+                    zombiePositions.Add(hit.position);
                 }
         }
 

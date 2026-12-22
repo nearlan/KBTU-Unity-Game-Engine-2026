@@ -39,6 +39,13 @@ namespace RUSH.Editor
         {
             var timer = System.Diagnostics.Stopwatch.StartNew();
             world.Generate(seed);
+            var profile = world.profile;
+            foreach (var settings in new[] { profile.ram, profile.watcher, profile.weaver, profile.wormSwarm })
+                if (settings == null || !settings.prefab || settings.limit < 1)
+                    throw new InvalidOperationException("Missing village threat prefab or spawn limit.");
+            foreach (RUSH.Enemies.Threats.ThreatKind kind in Enum.GetValues(typeof(RUSH.Enemies.Threats.ThreatKind)))
+                if (world.Count(kind) != 0)
+                    throw new InvalidOperationException($"Unexpected {kind} in Edit Mode.");
             if (!world.ValidatePaths()) throw new InvalidOperationException($"Broken trail with seed {seed}");
             var terrain = world.Ground;
             var data = terrain.terrainData;

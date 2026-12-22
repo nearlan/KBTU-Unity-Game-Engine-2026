@@ -28,6 +28,8 @@ namespace RUSH.UI.Menus
         private bool buttonsBuilt;
         private float labelTimer;
         private TMP_Text survivalTimeText;
+        private Button restartButton;
+        private Button menuButton;
 
         private void Awake()
         {
@@ -102,6 +104,7 @@ namespace RUSH.UI.Menus
             {
                 labelGroup.interactable = true;
                 labelGroup.blocksRaycasts = true;
+                (restartButton.interactable ? restartButton : menuButton).Select();
             }
         }
 
@@ -155,10 +158,11 @@ namespace RUSH.UI.Menus
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            Button restartButton = CreateButton("RestartButton", "НАЧАТЬ ЗАНОВО", rect, font, true);
+            restartButton = CreateButton("RestartButton", "НАЧАТЬ ЗАНОВО", rect, font, true);
+            restartButton.interactable = CanRestart();
             restartButton.onClick.AddListener(HandleRestartClicked);
 
-            Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", rect, font, false);
+            menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", rect, font, false);
             menuButton.onClick.AddListener(HandleMainMenuClicked);
         }
 
@@ -221,9 +225,15 @@ namespace RUSH.UI.Menus
             return button;
         }
 
+        private static bool CanRestart()
+        {
+            int index = SceneManager.GetActiveScene().buildIndex;
+            return index >= 0 && Application.CanStreamedLevelBeLoaded(index);
+        }
+
         private void HandleRestartClicked()
         {
-            if (isLoading)
+            if (isLoading || !CanRestart())
                 return;
 
             isLoading = true;

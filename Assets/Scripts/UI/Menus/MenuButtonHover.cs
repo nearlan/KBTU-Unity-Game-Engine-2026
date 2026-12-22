@@ -5,6 +5,7 @@ using UnityEngine.UI;
 namespace RUSH.UI.Menus
 {
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(Button))]
     public sealed class MenuButtonHover : MonoBehaviour,
         IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
     {
@@ -19,7 +20,8 @@ namespace RUSH.UI.Menus
         private Vector2 baseOffsetMax;
         private bool baseCaptured;
         private float progress;
-        private float target;
+        private bool pointerInside;
+        private bool selected;
 
         public void Configure(RectTransform label, Image bar, bool alwaysShowAccent, float shiftX = 8f)
         {
@@ -29,7 +31,6 @@ namespace RUSH.UI.Menus
             hoverShiftX = shiftX;
             CaptureBase();
             ApplyVisual(0f);
-            enabled = false;
         }
 
         private void Awake()
@@ -37,38 +38,29 @@ namespace RUSH.UI.Menus
             button = GetComponent<Button>();
             CaptureBase();
             ApplyVisual(0f);
-            enabled = false;
         }
 
         private void OnDisable()
         {
             progress = 0f;
-            target = 0f;
+            pointerInside = false;
+            selected = false;
             ApplyVisual(0f);
-            enabled = false;
         }
 
-        public void OnPointerEnter(PointerEventData eventData) => SetHovered(true);
-        public void OnPointerExit(PointerEventData eventData) => SetHovered(false);
-        public void OnSelect(BaseEventData eventData) => SetHovered(true);
-        public void OnDeselect(BaseEventData eventData) => SetHovered(false);
-
-        private void SetHovered(bool hovered)
-        {
-            if (hovered && button != null && !button.interactable)
-                return;
-
-            target = hovered ? 1f : 0f;
-            enabled = true;
-        }
+        public void OnPointerEnter(PointerEventData eventData) => pointerInside = true;
+        public void OnPointerExit(PointerEventData eventData) => pointerInside = false;
+        public void OnSelect(BaseEventData eventData) => selected = true;
+        public void OnDeselect(BaseEventData eventData) => selected = false;
 
         private void Update()
         {
+            float target = (pointerInside || selected) && button.IsInteractable() ? 1f : 0f;
+            if (Mathf.Approximately(progress, target))
+                return;
+
             progress = Mathf.MoveTowards(progress, target, speed * Time.unscaledDeltaTime);
             ApplyVisual(progress);
-
-            if (Mathf.Approximately(progress, target))
-                enabled = false;
         }
 
         private void CaptureBase()
