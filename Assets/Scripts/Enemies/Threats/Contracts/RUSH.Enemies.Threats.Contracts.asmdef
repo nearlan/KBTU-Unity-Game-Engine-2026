@@ -1,0 +1,14 @@
+{
+    "name": "RUSH.Enemies.Threats.Contracts",
+    "rootNamespace": "RUSH.Enemies.Threats",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
