@@ -118,8 +118,6 @@ namespace RUSH.Level
 
         static float SwarmHeight(Terrain terrain, Vector3 centre, WormSimulation body)
         {
-            // Spawn uses a single horizontal plane. Lift the whole colony so even
-            // the lowest surface of an uphill segment clears the terrain.
             float height = centre.y;
             float originY = terrain.transform.position.y;
             for (int i = 0; i < body.PointCount; i++)
@@ -231,7 +229,6 @@ namespace RUSH.Level
             {
                 Vector3 offset = body.Positions[i];
                 float pointRadius = body.Radii[i];
-                // The central box and NavMesh edge check already cover this volume.
                 if (new Vector2(offset.x, offset.z).magnitude + pointRadius <= radius) continue;
                 Vector3 point = position + offset;
                 Vector3 surface = Surface(point);

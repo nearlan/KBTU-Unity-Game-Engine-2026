@@ -43,7 +43,6 @@ namespace RUSH.Enemies.Common
             float speed = agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
             stride = Mathf.MoveTowards(stride, Mathf.Clamp01(speed / 1.2f), dt * 6f);
 
-            // Advance by distance. A held foot travels backwards as fast as the root moves.
             const float cycleLength = 1.68f;
             phase = Mathf.Repeat(phase + Vector3.Dot(delta, transform.forward) / cycleLength, 1f);
             float step = Mathf.Sin(phase * 2f * Mathf.PI) * stride;
@@ -53,12 +52,10 @@ namespace RUSH.Enemies.Common
             float reach = Mathf.SmoothStep(0f, 1f, strike);
             float rake = Mathf.Sin(strike * Mathf.PI);
             strike = Mathf.Max(0, strike - dt * 2.25f);
-            // Brief, irregular head catches interrupt long intervals of stillness.
             float catchPose = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.77f, .98f,
                 Mathf.Sin(clock * 2.13f) * Mathf.Cos(clock * .78f)));
             flinch = Mathf.MoveTowards(flinch, catchPose, dt * (catchPose > flinch ? 16f : 3f));
 
-            // A baked NavMesh can sit above the visible floor. Move only the skin.
             float floor = 0;
             if (Physics.Raycast(transform.position + Vector3.up * .32f, Vector3.down, out var hit,
                     .58f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&

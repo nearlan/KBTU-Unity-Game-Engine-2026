@@ -170,7 +170,6 @@ namespace RUSH.UI.Menus
             Time.timeScale = 0f;
             AudioListener.pause = true;
 
-            // Keep held actions observable across pause while blocking their gameplay consumers.
             if (movement != null)
                 movement.InputBlocked = true;
 
@@ -219,23 +218,16 @@ namespace RUSH.UI.Menus
             }
         }
 
-        /// <summary>
-        /// Hook for the upcoming Save System. Return true once saving is wired up.
-        /// </summary>
         private bool CanSave()
         {
             return false;
         }
 
-        /// <summary>
-        /// Hook for the upcoming Save System. Trigger game save here once implemented.
-        /// </summary>
         private void HandleSaveClicked()
         {
             if (!CanSave())
                 return;
 
-            // TODO: Call SaveSystem.Save() here when the Save System is added.
         }
 
         private void HandleSettingsClicked()
@@ -406,7 +398,6 @@ namespace RUSH.UI.Menus
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
 
-            // Dark backdrop covering the screen
             GameObject backdrop = new("Backdrop", typeof(RectTransform), typeof(Image));
             backdrop.layer = canvasRoot.layer;
             RectTransform backdropRect = (RectTransform)backdrop.transform;
@@ -511,7 +502,6 @@ namespace RUSH.UI.Menus
 
             CreateDivider(panelRect, -96f);
 
-            // Volume row
             CreateText("VolumeLabel", "ГРОМКОСТЬ", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0.7f, 1f), new Vector2(0f, 1f), new Vector2(48f, -126f),
                 new Vector2(0f, 36f), bodyFont);
@@ -523,7 +513,6 @@ namespace RUSH.UI.Menus
             volumeSlider = CreateSlider(panelRect, -174f);
             volumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
 
-            // Fullscreen row
             CreateText("FullscreenLabel", "ПОЛНЫЙ ЭКРАН", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
                 new Vector2(0f, 1f), new Vector2(0.65f, 1f), new Vector2(0f, 1f), new Vector2(48f, -242f),
                 new Vector2(0f, 40f), bodyFont);
@@ -535,7 +524,6 @@ namespace RUSH.UI.Menus
             fullscreenToggle = CreateToggle(panelRect, -242f);
             fullscreenToggle.onValueChanged.AddListener(HandleFullscreenChanged);
 
-            // Back button
             GameObject backHolder = new("BackHolder", typeof(RectTransform), typeof(VerticalLayoutGroup));
             backHolder.layer = settingsPanel.layer;
             RectTransform backRect = (RectTransform)backHolder.transform;

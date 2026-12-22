@@ -206,7 +206,7 @@ namespace RUSH.Enemies.Threats.Tests
             }
         }
 
-        const float GroundTolerance = .001f; // One millimetre for world-space float rounding.
+        const float GroundTolerance = .001f;
 
         static void AssertAboveGround(Terrain terrain, Vector3 point, float radius, int index)
         {
@@ -276,7 +276,7 @@ namespace RUSH.Enemies.Threats.Tests
         {
             int baseline = SwarmObjects();
             SetLimits(1);
-            Time.timeScale = 0; // Allow Start to spawn the colony without advancing simulation.
+            Time.timeScale = 0;
             world.Regenerate(seed);
             AssertCounts(seed);
             CheckPlacement(seed);

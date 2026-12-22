@@ -105,10 +105,6 @@ namespace RUSH.UI.Menus
                 continueHintLabel.gameObject.SetActive(!hasSave);
         }
 
-        /// <summary>
-        /// Hook for the upcoming save system.
-        /// Replace with SaveSystem.HasSave() once persistence is implemented.
-        /// </summary>
         private static bool HasSaveData()
         {
             return false;
@@ -119,7 +115,6 @@ namespace RUSH.UI.Menus
             if (isTransitioning || !HasSaveData())
                 return;
 
-            // Future hook: request save load before loading gameplay scene.
             StartCoroutine(LoadGameplaySceneRoutine());
         }
 
@@ -128,7 +123,6 @@ namespace RUSH.UI.Menus
             if (isTransitioning)
                 return;
 
-            // Future hook: reset active save slot before starting a new game.
             StartCoroutine(LoadGameplaySceneRoutine());
         }
 
@@ -175,7 +169,6 @@ namespace RUSH.UI.Menus
             if (fadeOverlay != null)
                 yield return FadeRoutine(fadeOverlay.alpha, 1f);
 
-            // Wait one frame so the black overlay renders before synchronous scene load + world generation.
             yield return null;
             SceneManager.LoadScene(gameplaySceneName, LoadSceneMode.Single);
         }

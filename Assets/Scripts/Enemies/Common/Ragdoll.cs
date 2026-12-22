@@ -22,7 +22,6 @@ namespace RUSH.Enemies.Common
             if (IsActive) return;
             IsActive = true;
 
-            // Retire the three live hitboxes before giving the skin its own physical bones.
             foreach (var proxy in bodies)
                 proxy.gameObject.SetActive(false);
 

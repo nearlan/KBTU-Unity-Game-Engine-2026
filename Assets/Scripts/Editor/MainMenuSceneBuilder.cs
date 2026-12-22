@@ -226,7 +226,6 @@ namespace RUSH.Editor
             Image divider = CreateImage("Divider", panel.transform, LoadHudSprite("Line_01"), AccentColor);
             Place(divider.rectTransform, new Vector2(pad, -92f), new Vector2(contentWidth, 5f));
 
-            // Volume row
             TMP_Text volLabel = CreateText("VolumeLabel", panel.transform, "ГРОМКОСТЬ", "Bold", 26f, TextColor, TextAlignmentOptions.Left);
             Place(volLabel.rectTransform, new Vector2(pad, -124f), new Vector2(300f, 36f));
 
@@ -235,7 +234,6 @@ namespace RUSH.Editor
 
             Slider volumeSlider = CreateSlider("VolumeSlider", panel.transform, new Vector2(pad, -168f), new Vector2(contentWidth, 32f));
 
-            // Fullscreen row
             TMP_Text fsLabel = CreateText("FullscreenLabel", panel.transform, "ПОЛНЫЙ ЭКРАН", "Bold", 26f, TextColor, TextAlignmentOptions.Left);
             Place(fsLabel.rectTransform, new Vector2(pad, -234f), new Vector2(280f, 40f));
 
@@ -244,7 +242,6 @@ namespace RUSH.Editor
 
             Toggle fsToggle = CreateToggle("FullscreenToggle", panel.transform, new Vector2(pad + contentWidth - 42f, -234f), new Vector2(40f, 40f));
 
-            // Close button
             Image closeBg = CreateImage("CloseButton", panel.transform, LoadHudSprite("Box_Medium_02"), ButtonColor, 2.2f);
             Place(closeBg.rectTransform, new Vector2(pad, -314f), new Vector2(contentWidth, 58f));
             Button closeBtn = closeBg.gameObject.AddComponent<Button>();

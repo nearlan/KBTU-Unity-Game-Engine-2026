@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace RUSH.Enemies.Threats
 {
-    // Construct only on death. The live procedural pose defines the joint anchors.
     internal sealed class MonsterRagdoll
     {
         readonly Transform root;
@@ -24,7 +23,6 @@ namespace RUSH.Enemies.Threats
             float radius, float swing = 40f, float twist = 22f)
         {
             var part = partByName(name);
-            // Dynamic bones move independently but remain owned by this corpse.
             part.SetParent(root, true);
             var bone = part.gameObject.AddComponent<Rigidbody>();
             bone.mass = mass;
@@ -91,7 +89,6 @@ namespace RUSH.Enemies.Threats
                 closest = bone;
                 nearest = distance;
             }
-            // Limit the lever arm for explosions and script damage with a distant hit point.
             direction = direction.sqrMagnitude > .0001f ? direction.normalized : -root.forward;
             var point = closest.worldCenterOfMass + Vector3.ClampMagnitude(impact - closest.worldCenterOfMass, .25f);
             float impulse = Mathf.Min(closest.mass * 5f, strength);
