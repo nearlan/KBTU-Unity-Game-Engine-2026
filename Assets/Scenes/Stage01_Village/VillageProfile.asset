@@ -53,5 +53,49 @@ MonoBehaviour:
   zombie: {fileID: 5536775032722029881, guid: 00173549bd061a845b86fe419d82963a, type: 3}
   zombiesPerSite: 3
   zombieSpread: 6
+  ram:
+    prefab: {fileID: 4102837465019283701, guid: a1f36c0e8d5b4972b60e3fd7c4912a58, type: 3}
+    limit: 1
+    playerDistance: 60
+    objectiveDistance: 60
+    fuelDistance: 14
+    threatDistance: 14
+    zombieDistance: 4
+    radius: 1.1
+    height: 1.8
+    maxSlope: 20
+  watcher:
+    prefab: {fileID: 5213948576120394801, guid: 5d80b27f19ec4a638f47d1ba06e35c92, type: 3}
+    limit: 1
+    playerDistance: 60
+    objectiveDistance: 60
+    fuelDistance: 14
+    threatDistance: 14
+    zombieDistance: 4
+    radius: 0.7
+    height: 2.6
+    maxSlope: 25
+  weaver:
+    prefab: {fileID: 6324059687231405901, guid: e27a954b60fd4c18a3b98e027d1f46c5, type: 3}
+    limit: 1
+    playerDistance: 60
+    objectiveDistance: 60
+    fuelDistance: 14
+    threatDistance: 14
+    zombieDistance: 4
+    radius: 0.95
+    height: 1.1
+    maxSlope: 25
+  wormSwarm:
+    prefab: {fileID: 6681910113011624756, guid: e943bfdd3d2572a44bd7d34a15b07f6d, type: 3}
+    limit: 1
+    playerDistance: 60
+    objectiveDistance: 60
+    fuelDistance: 14
+    threatDistance: 14
+    zombieDistance: 5
+    radius: 3
+    height: 1
+    maxSlope: 8
   forestDistance: 155
   detailDistance: 48

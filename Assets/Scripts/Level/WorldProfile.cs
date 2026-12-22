@@ -30,6 +30,12 @@ namespace RUSH.Level
         [Range(0, 10)] public int zombiesPerSite = 3;
         [Range(2, 15)] public float zombieSpread = 6;
 
+        [Header("Threats")]
+        public ThreatSettings ram = new();
+        public ThreatSettings watcher = new();
+        public ThreatSettings weaver = new();
+        public ThreatSettings wormSwarm = new();
+
         [Header("Visibility")]
         [Range(90, 220)] public float forestDistance = 155;
         [Range(20, 100)] public float detailDistance = 48;
