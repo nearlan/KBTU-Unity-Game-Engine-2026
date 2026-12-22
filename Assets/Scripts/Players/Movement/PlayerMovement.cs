@@ -1,12 +1,26 @@
+using System.Collections.Generic;
 using RUSH.Core.Utilities;
+using RUSH.Enemies.Threats;
 using RUSH.Players.Interaction;
 using UnityEngine;
 
 namespace RUSH.Players.Movement
 {
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerMovement : MonoBehaviour
+    public class PlayerMovement : MonoBehaviour, IThreatSlowable
     {
+        private readonly struct SlowSource
+        {
+            public readonly Object Source;
+            public readonly float Multiplier;
+
+            public SlowSource(Object source, float multiplier)
+            {
+                Source = source;
+                Multiplier = multiplier;
+            }
+        }
+
         private const float GroundedVerticalSpeed = -2f;
         private const float StandUpClearance = 0.05f;
 
@@ -31,6 +45,7 @@ namespace RUSH.Players.Movement
         [SerializeField, Min(0f)] private float crouchTransitionSpeed = 10f;
         [SerializeField] private LayerMask ceilingMask = ~0;
 
+        private readonly List<SlowSource> slowSources = new();
         private CharacterController controller;
         private Vector3 planarVelocity;
         private float verticalSpeed;
@@ -48,6 +63,21 @@ namespace RUSH.Players.Movement
         public float MoveAmount => enabled && !InputBlocked ? Mathf.Clamp01(input.Move.magnitude) : 0f;
         public float PlanarSpeed => new Vector3(controller.velocity.x, 0f, controller.velocity.z).magnitude;
 
+        public float SpeedMultiplier
+        {
+            get
+            {
+                float multiplier = 1f;
+                for (int i = 0; i < slowSources.Count; i++)
+                {
+                    if (slowSources[i].Source != null)
+                        multiplier = Mathf.Min(multiplier, slowSources[i].Multiplier);
+                }
+
+                return multiplier;
+            }
+        }
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -60,10 +90,13 @@ namespace RUSH.Players.Movement
         {
             IsSprinting = false;
             planarVelocity = Vector3.zero;
+            slowSources.Clear();
         }
 
         private void Update()
         {
+            RemoveDestroyedSlowSources();
+
             if (InputBlocked)
             {
                 IsSprinting = false;
@@ -81,11 +114,48 @@ namespace RUSH.Players.Movement
             if (IsSprinting)
                 stamina.ConsumeSprint(Time.deltaTime);
 
-            Vector3 targetVelocity = transform.TransformDirection(new Vector3(moveInput.x, 0f, moveInput.y)) * GetCurrentSpeed();
+            float speed = GetCurrentSpeed() * SpeedMultiplier;
+            Vector3 targetVelocity = transform.TransformDirection(new Vector3(moveInput.x, 0f, moveInput.y)) * speed;
             planarVelocity = Vector3.Lerp(planarVelocity, targetVelocity, 1f - Mathf.Exp(-acceleration * Time.deltaTime));
 
             UpdateVerticalSpeed();
             controller.Move((planarVelocity + Vector3.up * verticalSpeed) * Time.deltaTime);
+        }
+
+        public void SetSlow(Object source, float multiplier)
+        {
+            if (source == null || !isActiveAndEnabled)
+                return;
+
+            var slow = new SlowSource(source, Mathf.Clamp01(multiplier));
+            for (int i = 0; i < slowSources.Count; i++)
+            {
+                if (slowSources[i].Source != source)
+                    continue;
+
+                slowSources[i] = slow;
+                return;
+            }
+
+            slowSources.Add(slow);
+        }
+
+        public void ClearSlow(Object source)
+        {
+            for (int i = slowSources.Count - 1; i >= 0; i--)
+            {
+                if (slowSources[i].Source == source)
+                    slowSources.RemoveAt(i);
+            }
+        }
+
+        private void RemoveDestroyedSlowSources()
+        {
+            for (int i = slowSources.Count - 1; i >= 0; i--)
+            {
+                if (slowSources[i].Source == null)
+                    slowSources.RemoveAt(i);
+            }
         }
 
         private float GetCurrentSpeed()

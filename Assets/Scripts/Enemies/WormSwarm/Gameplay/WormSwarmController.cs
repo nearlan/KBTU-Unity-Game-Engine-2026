@@ -226,7 +226,7 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
                 }
             }
 
-            return sdfVolumes.Count > 0 ? new SdfCollisionSolver(sdfVolumes, environment) : environment;
+            return sdfVolumes.Count > 0 ? new SdfCollisionSolver(sdfVolumes, environment) : new ColliderCollisionSolver(environment);
         }
 
         private void OnDestroy()
@@ -248,7 +248,7 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             if (meshRenderer != null)
                 meshRenderer.Release();
 
-            (Simulation?.Environment as SdfCollisionSolver)?.Dispose();
+            (Simulation?.Environment as ScheduledCollisionSolver)?.Dispose();
             Simulation?.Dispose();
             environment?.Dispose();
             dynamicEnvironment?.Dispose();

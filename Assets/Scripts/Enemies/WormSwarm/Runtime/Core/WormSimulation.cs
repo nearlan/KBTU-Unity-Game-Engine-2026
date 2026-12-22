@@ -192,6 +192,12 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
                 CollisionPairOverflow = 0;
 
                 PrepareWormJobs(deltaTime);
+                if (Stats.UpdatedWorms == 0)
+                {
+                    time += deltaTime;
+                    return;
+                }
+
                 new LodExpandJob
                 {
                     Worms = wormJobs,
@@ -203,6 +209,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
                 }.ScheduleParallel(PointCount, PointBatch, default).Complete();
                 new ResetCountersJob { Resolved = resolvedCounts, Totals = totals }.Run();
 
+                (Environment as ScheduledCollisionSolver)?.Prepare(this, deltaTime);
                 for (int s = 0; s < substeps; s++)
                     Substep(substep, s == 0);
 
@@ -487,7 +494,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
         private void Substep(float deltaTime, bool rebuildNeighbors)
         {
             StepConstants constants = BuildConstants(deltaTime);
-            SdfCollisionSolver sdf = Environment as SdfCollisionSolver;
+            ScheduledCollisionSolver scheduled = Environment as ScheduledCollisionSolver;
             JobHandle handle;
 
             using (JobsMarker.Auto())
@@ -582,16 +589,16 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
                     }
                 }
 
-                if (sdf != null)
-                    handle = sdf.Schedule(this, totals, handle);
+                if (scheduled != null)
+                    handle = scheduled.Schedule(this, totals, handle);
 
                 handle.Complete();
             }
 
             using (EnvironmentMarker.Auto())
             {
-                if (sdf != null)
-                    sdf.ResolveFallback(this, totals);
+                if (scheduled != null)
+                    scheduled.ResolveFallback(this, totals);
                 else
                     Environment?.Resolve(this, deltaTime);
 
