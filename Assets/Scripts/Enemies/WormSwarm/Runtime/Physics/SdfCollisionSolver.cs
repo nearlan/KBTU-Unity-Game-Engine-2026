@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using RUSH.Enemies.WormSwarm.Runtime.Core;
 using RUSH.Enemies.WormSwarm.Runtime.Jobs;
@@ -7,29 +6,27 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
-using Unity.Profiling;
 
 namespace RUSH.Enemies.WormSwarm.Runtime.Physics
 {
-    public sealed class SdfCollisionSolver : IEnvironmentCollider, IDisposable
+    public sealed class SdfCollisionSolver : ScheduledCollisionSolver
     {
-        private static readonly ProfilerMarker FallbackMarker = new("WormSwarm.SdfFallback");
-
         private SdfField field;
-        private NativeArray<byte> fallbackFlags;
-        private NativeArray<int> fallbackIndices;
 
-        public SdfCollisionSolver(IReadOnlyList<WormSdfData> data, EnvironmentCollisionSolver fallback)
+        public SdfCollisionSolver(IReadOnlyList<WormSdfData> data, EnvironmentCollisionSolver fallback) : base(fallback)
         {
             field = SdfField.Create(data);
-            Fallback = fallback;
         }
 
-        public EnvironmentCollisionSolver Fallback { get; }
-        public JobHandle Schedule(WormSimulation simulation, NativeArray<int> totals, JobHandle dependency)
+        public override void Dispose()
         {
-            EnsureFlags(simulation.PointCount);
-            JobHandle handle = new SdfCollisionJob
+            field.Dispose();
+            base.Dispose();
+        }
+
+        protected override JobHandle ScheduleCollisions(WormSimulation simulation, JobHandle dependency)
+        {
+            return new SdfCollisionJob
             {
                 Field = field,
                 Positions = simulation.Points,
@@ -39,72 +36,9 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
                 Grounded = simulation.Grounded,
                 ContactNormals = simulation.Normals,
                 WallNormals = simulation.WallNormals,
-                Fallback = fallbackFlags,
+                Fallback = FallbackFlags,
                 Margin = EnvironmentCollisionSolver.ContactMargin
             }.ScheduleParallel(simulation.PointCount, 128, dependency);
-
-            return new CollectFlaggedJob
-            {
-                Flags = fallbackFlags,
-                Active = simulation.PointActive,
-                Indices = fallbackIndices,
-                Totals = totals,
-                Count = simulation.PointCount
-            }.Schedule(handle);
-        }
-
-        public int ResolveFallback(WormSimulation simulation, NativeArray<int> totals)
-        {
-            using (FallbackMarker.Auto())
-            {
-                int queries = 0;
-                int flagged = totals[CounterSlot.Flagged];
-                if (Fallback != null)
-                {
-                    for (int k = 0; k < flagged; k++)
-                        queries += Fallback.ResolvePoint(simulation, fallbackIndices[k]);
-                }
-
-                simulation.Stats.EnvironmentQueries += queries;
-                return queries;
-            }
-        }
-
-        public void Resolve(WormSimulation simulation, float deltaTime)
-        {
-            NativeArray<int> totals = new(CounterSlot.Count, Allocator.TempJob);
-            try
-            {
-                Schedule(simulation, totals, default).Complete();
-                ResolveFallback(simulation, totals);
-                simulation.Stats.SdfPoints += totals[CounterSlot.Clean];
-            }
-            finally
-            {
-                totals.Dispose();
-            }
-        }
-
-        public void Dispose()
-        {
-            field.Dispose();
-            if (fallbackFlags.IsCreated)
-                fallbackFlags.Dispose();
-            if (fallbackIndices.IsCreated)
-                fallbackIndices.Dispose();
-        }
-
-        private void EnsureFlags(int count)
-        {
-            if (fallbackFlags.IsCreated && fallbackFlags.Length >= count)
-                return;
-
-            if (fallbackFlags.IsCreated)
-                fallbackFlags.Dispose();
-            if (fallbackIndices.IsCreated)
-                fallbackIndices.Dispose();
-            fallbackFlags = new NativeArray<byte>(count, Allocator.Persistent);
-            fallbackIndices = new NativeArray<int>(count, Allocator.Persistent);
         }
 
         [BurstCompile]
