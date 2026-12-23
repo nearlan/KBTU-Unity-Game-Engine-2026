@@ -59,6 +59,7 @@ namespace RUSH.Players.Movement
         public bool IsAiming { get; set; }
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
+        public bool IsJumping { get; private set; }
         public bool IsGrounded => controller.isGrounded;
         public float MoveAmount => enabled && !InputBlocked ? Mathf.Clamp01(input.Move.magnitude) : 0f;
         public float PlanarSpeed => new Vector3(controller.velocity.x, 0f, controller.velocity.z).magnitude;
@@ -179,9 +180,13 @@ namespace RUSH.Players.Movement
             if (controller.isGrounded)
             {
                 verticalSpeed = GroundedVerticalSpeed;
+                IsJumping = false;
 
                 if (!InputBlocked && input.JumpPressed && !IsCrouching && stamina.TryConsumeJump())
+                {
                     verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight);
+                    IsJumping = true;
+                }
             }
 
             verticalSpeed += gravity * Time.deltaTime;

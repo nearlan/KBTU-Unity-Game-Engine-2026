@@ -28,10 +28,11 @@ namespace RUSH.Players.Movement
 
         private void Update()
         {
-            if (movement.enabled && movement.IsGrounded && movement.PlanarSpeed > minimumSpeed)
+            bool isMoving = movement.enabled && !movement.IsJumping && movement.PlanarSpeed > minimumSpeed;
+            if (isMoving && movement.IsGrounded)
                 lastStepTime = Time.time;
 
-            bool isWalking = movement.enabled && Time.time - lastStepTime <= contactGrace;
+            bool isWalking = isMoving && Time.time - lastStepTime <= contactGrace;
             AudioClip clip = movement.IsSprinting ? sprintClip : walkClip;
 
             if (audioSource.isPlaying)

@@ -54,7 +54,10 @@ namespace RUSH.Players.Tests
         [UnityTest]
         public IEnumerator FootstepsKeepPlayingWhileSprintingDownhill() => Run(24f, true);
 
-        IEnumerator Run(float slope, bool sprint)
+        [UnityTest]
+        public IEnumerator FootstepsStopWhenJumping() => Run(0f, false, true);
+
+        IEnumerator Run(float slope, bool sprint, bool jump = false)
         {
             Application.targetFrameRate = 60;
             var footsteps = Find("PlayerFootsteps");
@@ -90,8 +93,18 @@ namespace RUSH.Players.Tests
                 $"silent {silent}, restarts {restarts}, distance {Vector3.Distance(start, footsteps.transform.position):0.0}";
             Assert.AreEqual(0, silent + restarts, report);
 
+            if (jump)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.Space));
+                yield return new WaitForSeconds(.25f);
+                Assert.IsFalse(controller.isGrounded, "Player must be in the air.");
+                Assert.IsFalse(source.isPlaying, "Footsteps must stop during a jump.");
+                yield return new WaitForSeconds(1f);
+                Assert.IsTrue(source.isPlaying, "Footsteps must resume after landing.");
+            }
+
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(.4f);
             Assert.IsFalse(source.isPlaying, "Footsteps must stop with the player.");
         }
 
@@ -120,7 +133,7 @@ namespace RUSH.Players.Tests
             Assert.IsTrue(sources.Any(s => s.clip.name == "S_AMB_Music_Menu"));
 
             var menu = Find("MainMenuView");
-            menu.StartCoroutine("LoadGameplaySceneRoutine");
+            FindButton("MainMenuCanvas", "NewGameButton").onClick.Invoke();
             float lowest = 1f;
             float end = Time.realtimeSinceStartup + 30f;
             while (menu && Time.realtimeSinceStartup < end)

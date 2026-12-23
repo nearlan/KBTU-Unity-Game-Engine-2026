@@ -86,13 +86,13 @@ namespace RUSH.Editor
             PlayerWeaponHandler weaponHandler = root.GetComponent<PlayerWeaponHandler>();
             PlayerMovement movement = root.GetComponent<PlayerMovement>();
             PlayerStamina stamina = root.GetComponent<PlayerStamina>();
-            AudioSource audioSource = root.GetComponent<AudioSource>();
+            AudioSource damageSource = GetDamageSource(root);
 
             Transform screen = BuildScreenHud(hud);
             BuildHealthAndStamina(screen, player, stamina);
             BuildAmmo(screen, weaponHandler);
             BuildCrosshair(screen, weaponHandler, movement);
-            BuildDamageFeedback(screen, player, audioSource);
+            BuildDamageFeedback(screen, player, damageSource);
             BuildGameOver(hud, screen, player);
             InventoryWindowBuilder.Build(root);
             RemoveSampleScripts(hud);
@@ -208,6 +208,19 @@ namespace RUSH.Editor
             SetReference(crosshair, "weaponHandler", weaponHandler);
             SetReference(crosshair, "movement", movement);
             SetReference(crosshair, "reticleAnimator", container.GetComponentInChildren<Animator>(true));
+        }
+
+        private static AudioSource GetDamageSource(GameObject root)
+        {
+            AudioSource footsteps = root.GetComponent<AudioSource>();
+            AudioSource source = root.GetComponents<AudioSource>().FirstOrDefault(s => s != footsteps);
+            if (source != null)
+                return source;
+
+            source = root.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.volume = 0.5f;
+            return source;
         }
 
         private static void BuildDamageFeedback(Transform screen, Player player, AudioSource audioSource)
