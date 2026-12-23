@@ -1,4 +1,5 @@
 using System.Collections;
+using RUSH.Level;
 using RUSH.Saving;
 using TMPro;
 using UnityEngine;
@@ -24,6 +25,9 @@ namespace RUSH.UI.Menus
         [SerializeField] private MenuSettingsPanel settingsPanel;
         [SerializeField] private CanvasGroup fadeOverlay;
         [SerializeField, Min(0.05f)] private float fadeDuration = 0.45f;
+
+        [Header("Audio")]
+        [SerializeField] private AmbientAudio ambience;
 
         private bool isTransitioning;
 
@@ -173,6 +177,9 @@ namespace RUSH.UI.Menus
                 isTransitioning = false;
                 yield break;
             }
+
+            if (ambience != null)
+                ambience.FadeOut(fadeDuration);
 
             if (fadeOverlay != null)
                 yield return FadeRoutine(fadeOverlay.alpha, 1f);

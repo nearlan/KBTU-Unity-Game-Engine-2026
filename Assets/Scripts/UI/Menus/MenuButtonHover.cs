@@ -36,6 +36,7 @@ namespace RUSH.UI.Menus
         private void Awake()
         {
             button = GetComponent<Button>();
+            button.onClick.AddListener(MenuSounds.PlayClick);
             CaptureBase();
             ApplyVisual(0f);
         }
@@ -48,10 +49,28 @@ namespace RUSH.UI.Menus
             ApplyVisual(0f);
         }
 
-        public void OnPointerEnter(PointerEventData eventData) => pointerInside = true;
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            pointerInside = true;
+            PlayHoverSound();
+        }
+
         public void OnPointerExit(PointerEventData eventData) => pointerInside = false;
-        public void OnSelect(BaseEventData eventData) => selected = true;
+
+        public void OnSelect(BaseEventData eventData)
+        {
+            selected = true;
+            if (eventData is AxisEventData)
+                PlayHoverSound();
+        }
+
         public void OnDeselect(BaseEventData eventData) => selected = false;
+
+        private void PlayHoverSound()
+        {
+            if (button.IsInteractable())
+                MenuSounds.PlayHover();
+        }
 
         private void Update()
         {

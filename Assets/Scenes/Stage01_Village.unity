@@ -544,6 +544,68 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &1640825310
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1640825312}
+  - component: {fileID: 1640825311}
+  m_Layer: 0
+  m_Name: Ambient Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1640825311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1640825310}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 444332337f884b65a3506277874a2c24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Level.AmbientAudio
+  player: {fileID: 418864682}
+  music: {fileID: 8300000, guid: 6496ca00676c4b8d80bb86338ca26206, type: 3}
+  musicVolume: 0.15
+  wind: {fileID: 8300000, guid: 295f00a5867b47be806c9f661517b98f, type: 3}
+  windVolume: 0.1
+  fadeInTime: 4
+  distantClips:
+  - {fileID: 8300000, guid: d56245a7af6b4aadb6322ad38af991f1, type: 3}
+  - {fileID: 8300000, guid: defd8ecdc99d4675bab6de2cbd6a107c, type: 3}
+  - {fileID: 8300000, guid: 0c18006db640459a82ecdb447c622766, type: 3}
+  - {fileID: 8300000, guid: c6b603ed54a1440c9bfba6ae1217bda5, type: 3}
+  - {fileID: 8300000, guid: 49ef6d0eeb9f4509bcc3f7075777ab0e, type: 3}
+  - {fileID: 8300000, guid: 9b2207ff733444f1b9b5c445fd54efd9, type: 3}
+  - {fileID: 8300000, guid: b1be42bc910a4ec5b3f8f5d49a63c98e, type: 3}
+  distantVolume: 0.25
+  distantInterval: {x: 12, y: 30}
+  distantRange: {x: 15, y: 35}
+  distantPitch: {x: 0.94, y: 1.06}
+--- !u!4 &1640825312
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1640825310}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2007291584
 GameObject:
   m_ObjectHideFlags: 0
@@ -621,3 +683,4 @@ SceneRoots:
   - {fileID: 397906788}
   - {fileID: 418864681}
   - {fileID: 2007291586}
+  - {fileID: 1640825312}

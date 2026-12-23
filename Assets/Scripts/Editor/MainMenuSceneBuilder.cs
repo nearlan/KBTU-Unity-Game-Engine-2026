@@ -1,3 +1,4 @@
+using RUSH.Level;
 using RUSH.UI.Menus;
 using TMPro;
 using UnityEditor;
@@ -39,7 +40,7 @@ namespace RUSH.Editor
 
             CreateCamera();
             CreateEventSystem();
-            BuildCanvas();
+            BuildCanvas(CreateAmbience());
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.Refresh();
@@ -64,7 +65,20 @@ namespace RUSH.Editor
             esObj.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static void BuildCanvas()
+        private static AmbientAudio CreateAmbience()
+        {
+            AmbientAudio ambience = new GameObject("Ambient Audio").AddComponent<AmbientAudio>();
+            SerializedObject so = new(ambience);
+            so.FindProperty("music").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/Ambient/S_AMB_Music_Menu.ogg");
+            so.FindProperty("musicVolume").floatValue = 0.35f;
+            so.FindProperty("wind").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/Ambient/S_AMB_Loop_Wind.ogg");
+            so.FindProperty("windVolume").floatValue = 0.08f;
+            so.FindProperty("fadeInTime").floatValue = 2f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return ambience;
+        }
+
+        private static void BuildCanvas(AmbientAudio ambience)
         {
             GameObject canvasObj = new("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             Canvas canvas = canvasObj.GetComponent<Canvas>();
@@ -132,6 +146,7 @@ namespace RUSH.Editor
             so.FindProperty("quitButton").objectReferenceValue = quitBtn;
             so.FindProperty("settingsPanel").objectReferenceValue = settingsPanel;
             so.FindProperty("fadeOverlay").objectReferenceValue = fadeGroup;
+            so.FindProperty("ambience").objectReferenceValue = ambience;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -246,6 +261,7 @@ namespace RUSH.Editor
             Place(closeBg.rectTransform, new Vector2(pad, -314f), new Vector2(contentWidth, 58f));
             Button closeBtn = closeBg.gameObject.AddComponent<Button>();
             closeBtn.targetGraphic = closeBg;
+            closeBg.gameObject.AddComponent<MenuButtonHover>();
             TMP_Text closeLabel = CreateText("Label", closeBg.transform, "ЗАКРЫТЬ", "Bold", 26f, TextColor, TextAlignmentOptions.Center);
             Stretch(closeLabel.rectTransform);
 

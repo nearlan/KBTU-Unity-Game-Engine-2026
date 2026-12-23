@@ -22,6 +22,8 @@ namespace RUSH.Level
 
         [Header("Buildings and props")]
         public GameObject cottage, shed, fence, cart, crate, barrel, logs, bench, sign, lamp, campfire;
+        public AudioClip campfireLoop;
+        [Range(0, 1)] public float campfireVolume = .6f;
         public GameObject coffin, wheelchair, television, chair;
         public StageSupplies supplies;
 

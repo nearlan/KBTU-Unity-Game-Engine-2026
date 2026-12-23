@@ -45,6 +45,8 @@ MonoBehaviour:
   sign: {fileID: 4871188362229707673, guid: c5963037058e9d09b55b3cb4758e2f9f, type: 3}
   lamp: {fileID: 5977824321869310646, guid: 7ed614ea1bbf2523b0d9c4b0b1c699f0, type: 3}
   campfire: {fileID: 6430434102481886090, guid: 163e2a5f46aa09d6dea6427c256bb167, type: 3}
+  campfireLoop: {fileID: 8300000, guid: d1f7fa5374bb4df38288773b90a6c591, type: 3}
+  campfireVolume: 0.6
   coffin: {fileID: 2650156043005772080, guid: 984038f001ce44cd0a35f5525ffa4a1c, type: 3}
   wheelchair: {fileID: 3122748357119037045, guid: 6e1759554be924dd8b8dd44943c80b5c, type: 3}
   television: {fileID: 8754064443084123801, guid: 4c0db0aee9b524e0e9ef23116fa841bf, type: 3}

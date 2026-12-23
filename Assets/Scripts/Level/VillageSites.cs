@@ -47,6 +47,22 @@ namespace RUSH.Level
             light.shadows = LightShadows.None;
         }
 
+        void Campfire(float x, float z)
+        {
+            var fire = Place(p.campfire, x, z);
+            if (!p.campfireLoop || !Application.isPlaying) return;
+            var sound = fire.AddComponent<AudioSource>();
+            sound.clip = p.campfireLoop;
+            sound.volume = p.campfireVolume;
+            sound.loop = true;
+            sound.spatialBlend = 1;
+            sound.dopplerLevel = 0;
+            sound.rolloffMode = AudioRolloffMode.Linear;
+            sound.minDistance = 1.5f;
+            sound.maxDistance = 22;
+            sound.Play();
+        }
+
         void Yard(int x, int z, bool workshop)
         {
             float facing = -90 * x;
@@ -92,7 +108,7 @@ namespace RUSH.Level
                     Place(p.crate, -3.8f, -2, -13);
                     break;
                 case Site.Camp:
-                    Place(p.campfire, -6, 5);
+                    Campfire(-6, 5);
                     Place(p.bench, -6, 7, 180);
                     Place(p.logs, -8, 4, 84);
                     Place(p.sign, 4, -4, -30);
