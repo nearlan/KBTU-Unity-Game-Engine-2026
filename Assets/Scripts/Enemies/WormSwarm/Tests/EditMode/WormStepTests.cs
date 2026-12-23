@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RUSH.Enemies.WormSwarm.Runtime.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -55,6 +56,39 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
             }
 
             Assert.AreEqual(2f * elapsed, simulation.BodyCenter(0).x - start.x, 0.02f);
+        }
+
+        [Test]
+        public void Restore_KeepsPositionsHealthAndDeadWorms()
+        {
+            using WormSimulation source = new(settings, 5, 10);
+            source.Spawn(Origin, 2f, 3);
+            source.Kill(1);
+            source.Worms[3].Health = 0.5f;
+            List<float> health = new();
+            List<Vector3> points = new();
+            source.Capture(health, points);
+
+            using WormSimulation restored = new(settings, 5, 10);
+            restored.Spawn(Vector3.zero, 2f, 3);
+
+            Assert.IsTrue(restored.Restore(health, points));
+            Assert.AreEqual(4, restored.AliveCount);
+            Assert.IsFalse(restored.Worms[1].Alive);
+            Assert.AreEqual(0.5f, restored.Worms[3].Health);
+            foreach (int worm in new[] { 0, 2, 3, 4 })
+                Assert.AreEqual(source.BodyCenter(worm), restored.BodyCenter(worm));
+        }
+
+        [Test]
+        public void Restore_RejectsMismatchedData()
+        {
+            using WormSimulation simulation = new(settings, 2, 10);
+            simulation.Spawn(Origin, 0f, 3);
+
+            Assert.IsFalse(simulation.Restore(new[] { 1f }, new Vector3[10]));
+            Assert.IsFalse(simulation.Restore(new[] { 1f, 1f }, new Vector3[10]));
+            Assert.AreEqual(2, simulation.AliveCount);
         }
 
         private WormSimulation CreateMovingWorm(Vector3 velocity)
