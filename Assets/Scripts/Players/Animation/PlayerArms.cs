@@ -23,6 +23,7 @@ namespace RUSH.Players.Animation
         private static readonly int UnholsterState = Animator.StringToHash("Unholster");
         private static readonly int ItemEquipState = Animator.StringToHash("Base Layer.Equip");
         private static readonly int ItemUseState = Animator.StringToHash("Base Layer.Use");
+        private static readonly int ReboundState = Animator.StringToHash("Base Layer.Rebound");
 
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private Renderer[] renderers;
@@ -84,7 +85,7 @@ namespace RUSH.Players.Animation
             if (!holdingItem)
                 return;
 
-            animator.runtimeAnimatorController = itemController;
+            animator.runtimeAnimatorController = item.HeldController != null ? item.HeldController : itemController;
             animator.Rebind();
             animator.Play(ItemEquipState, 0, 0f);
         }
@@ -93,8 +94,17 @@ namespace RUSH.Players.Animation
         {
             if (!holdingItem)
                 return false;
-            animator.CrossFadeInFixedTime(ItemUseState, .07f, 0, 0f);
+
+            animator.CrossFadeInFixedTime(ItemUseState, 0.07f, 0, 0f);
             return true;
+        }
+
+        private void OnItemSound(AudioClip clip) => PlayClip(clip);
+
+        public void PlayRebound(AudioClip clip)
+        {
+            PlayClip(clip);
+            animator.CrossFadeInFixedTime(ReboundState, 0.035f, 0, 0f);
         }
 
         public void UpdateLocomotion(float movement, bool running, bool aiming)
@@ -113,6 +123,7 @@ namespace RUSH.Players.Animation
             animator.SetBool(RunningParameter, running);
             if (holdingItem)
                 return;
+
             animator.SetFloat(AimingParameter, aiming ? 1f : 0f, aimingDamping, deltaTime);
             animator.SetBool(AimParameter, aiming);
         }

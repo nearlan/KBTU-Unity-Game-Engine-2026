@@ -18,8 +18,8 @@ namespace RUSH.Level
         [Min(0)] public float zombieDistance = 4;
 
         [Header("Required space")]
-        [Min(.1f)] public float radius = 1;
-        [Min(.1f)] public float height = 2;
+        [Min(0.1f)] public float radius = 1;
+        [Min(0.1f)] public float height = 2;
         [Range(0, 45)] public float maxSlope = 25;
     }
 }

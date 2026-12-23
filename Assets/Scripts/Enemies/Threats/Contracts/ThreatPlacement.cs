@@ -62,10 +62,13 @@ namespace RUSH.Enemies.Threats
         {
             if (request == null)
                 throw new System.ArgumentNullException(nameof(request));
+
             if (request.Limit <= 0)
                 return ThreatPlacementResult.Empty;
+
             if (request.Random == null)
                 throw new System.ArgumentException("Random is required.", nameof(request));
+
             if (request.Check == null)
                 throw new System.ArgumentException("Check is required.", nameof(request));
 
@@ -83,7 +86,7 @@ namespace RUSH.Enemies.Threats
 
         private static List<Vector3> Shuffle(IReadOnlyList<Vector3> source, System.Random random)
         {
-            var points = source == null ? new List<Vector3>() : new List<Vector3>(source);
+            List<Vector3> points = source == null ? new List<Vector3>() : new List<Vector3>(source);
             for (int i = points.Count - 1; i > 0; i--)
             {
                 int other = random.Next(i + 1);
@@ -95,22 +98,22 @@ namespace RUSH.Enemies.Threats
 
         private sealed class Search
         {
-            private readonly ThreatPlacementRequest _request;
-            private readonly List<Vector3> _positions = new List<Vector3>();
-            private int _attempts;
-            private int _tooClose;
-            private int _rejected;
+            private readonly ThreatPlacementRequest request;
+            private readonly List<Vector3> positions = new();
+            private int attempts;
+            private int tooClose;
+            private int rejected;
 
             public Search(ThreatPlacementRequest request)
             {
-                _request = request;
+                this.request = request;
             }
 
             public int Run(List<Vector3> candidates, int start, int attemptLimit)
             {
                 for (int i = start; i < candidates.Count; i++)
                 {
-                    if (_positions.Count >= _request.Limit || _attempts >= attemptLimit)
+                    if (positions.Count >= request.Limit || attempts >= attemptLimit)
                         return i;
 
                     TryPlace(candidates[i]);
@@ -122,47 +125,47 @@ namespace RUSH.Enemies.Threats
             public ThreatPlacementResult ToResult(int candidateCount, int maxAttempts)
             {
                 return new ThreatPlacementResult(
-                    _positions.AsReadOnly(), DescribeShortage(candidateCount, maxAttempts), _attempts);
+                    positions.AsReadOnly(), DescribeShortage(candidateCount, maxAttempts), attempts);
             }
 
             private void TryPlace(Vector3 candidate)
             {
                 if (!HasClearance(candidate))
                 {
-                    _tooClose++;
+                    tooClose++;
                     return;
                 }
 
-                _attempts++;
-                if (!_request.Check(candidate, out Vector3 position))
+                attempts++;
+                if (!request.Check(candidate, out Vector3 position))
                 {
-                    _rejected++;
+                    rejected++;
                     return;
                 }
 
                 if (!HasClearance(position))
                 {
-                    _tooClose++;
+                    tooClose++;
                     return;
                 }
 
-                _positions.Add(position);
+                positions.Add(position);
             }
 
             private bool HasClearance(Vector3 point)
             {
-                if (_request.KeepOuts != null)
+                if (request.KeepOuts != null)
                 {
-                    for (int i = 0; i < _request.KeepOuts.Count; i++)
+                    for (int i = 0; i < request.KeepOuts.Count; i++)
                     {
-                        if (_request.KeepOuts[i].Blocks(point))
+                        if (request.KeepOuts[i].Blocks(point))
                             return false;
                     }
                 }
 
-                for (int i = 0; i < _positions.Count; i++)
+                for (int i = 0; i < positions.Count; i++)
                 {
-                    if (new ThreatKeepOut(_positions[i], _request.MinSpacing).Blocks(point))
+                    if (new ThreatKeepOut(positions[i], request.MinSpacing).Blocks(point))
                         return false;
                 }
 
@@ -171,16 +174,16 @@ namespace RUSH.Enemies.Threats
 
             private string DescribeShortage(int candidateCount, int maxAttempts)
             {
-                if (_positions.Count >= _request.Limit)
+                if (positions.Count >= request.Limit)
                     return string.Empty;
 
-                string placed = $"placed {_positions.Count} of {_request.Limit}";
+                string placed = $"placed {positions.Count} of {request.Limit}";
                 if (candidateCount == 0)
                     return $"{placed}: no candidate points";
 
-                string cause = _attempts >= maxAttempts ? "attempt limit reached" : "candidates exhausted";
-                return $"{placed}: {cause} (candidates {candidateCount}, attempts {_attempts}/{maxAttempts}, " +
-                       $"too close {_tooClose}, rejected {_rejected})";
+                string cause = attempts >= maxAttempts ? "attempt limit reached" : "candidates exhausted";
+                return $"{placed}: {cause} (candidates {candidateCount}, attempts {attempts}/{maxAttempts}, " +
+                       $"too close {tooClose}, rejected {rejected})";
             }
         }
     }

@@ -18,5 +18,5 @@ MonoBehaviour:
   maxStack: 3
   worldPrefab: {fileID: 5088916602374750515, guid: 554258297139f4ee3a4ed62b30d3a151, type: 3}
   healAmount: 35
-  useClip: {fileID: 0}
+  useClip: {fileID: 8300000, guid: c2d78f15f7304744b8a339fa71ecd883, type: 3}
   useVolume: 0.8

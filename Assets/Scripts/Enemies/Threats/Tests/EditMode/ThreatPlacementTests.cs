@@ -5,7 +5,7 @@ namespace RUSH.Enemies.Threats.Tests
 {
     public class ThreatPlacementTests
     {
-        static ThreatPlacementRequest Request(int seed) => new ThreatPlacementRequest
+        private static ThreatPlacementRequest Request(int seed) => new ThreatPlacementRequest
         {
             Random = new System.Random(seed),
             Primary = new[] { Vector3.zero, Vector3.right*10, Vector3.right*11, Vector3.right*20, Vector3.right*30 },
@@ -31,11 +31,11 @@ namespace RUSH.Enemies.Threats.Tests
         [Test]
         public void ReserveAndBudget()
         {
-            var request = Request(77);
+            ThreatPlacementRequest request = Request(77);
             request.MaxAttempts = 4;
             request.Reserve = new[] { Vector3.forward * 25 };
             request.Check = (Vector3 p, out Vector3 hit) => { hit = p; return p.z > 0; };
-            var result = ThreatPlacement.Select(request);
+            ThreatPlacementResult result = ThreatPlacement.Select(request);
             CollectionAssert.AreEqual(request.Reserve, result.Positions);
             Assert.IsTrue(result.HasShortage);
             Assert.LessOrEqual(result.Attempts, 4);

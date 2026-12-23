@@ -56,7 +56,7 @@ namespace RUSH.Enemies.Common
 
         protected override void Die(DamageInfo killingBlow)
         {
-            var velocity = GetComponent<UnityEngine.AI.NavMeshAgent>().velocity;
+            Vector3 velocity = GetComponent<UnityEngine.AI.NavMeshAgent>().velocity;
             chaser.Stop();
             attack.enabled = false;
 

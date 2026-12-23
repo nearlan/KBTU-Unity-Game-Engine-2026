@@ -152,7 +152,8 @@ namespace RUSH.Enemies.Threats
 
             if (Body && Body.IsBuilt)
             {
-                if (monsterAnimator) monsterAnimator.enabled = false;
+                if (monsterAnimator)
+                    monsterAnimator.enabled = false;
                 Body.SetGlow(0f);
                 var rig = new MonsterRagdoll(Body);
                 Body.BuildRagdoll(rig);

@@ -293,6 +293,7 @@ namespace RUSH.Editor
             T asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset == null)
                 throw new System.IO.FileNotFoundException($"{typeof(T).Name} not found at {path}");
+
             return asset;
         }
 
@@ -301,6 +302,7 @@ namespace RUSH.Editor
             Transform result = parent.Find(path);
             if (result == null)
                 throw new System.InvalidOperationException($"'{path}' not found under {parent.name}");
+
             return result;
         }
 
@@ -315,6 +317,7 @@ namespace RUSH.Editor
             {
                 if (!current.gameObject.activeSelf)
                     return false;
+
                 if (current == root)
                     return true;
             }

@@ -201,6 +201,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Crafting.CraftingTable
   recipes:
   - {fileID: 11400000, guid: f8578926b40b8ce49b61bbf0ea48c7f7, type: 2}
+  - {fileID: 11400000, guid: 7abfcb3283e21e645b386d0dba78d871, type: 2}
+  - {fileID: 11400000, guid: 8ca7fc81c084211419b3bfcaae8bb901, type: 2}
 --- !u!1001 &430703434876468103
 PrefabInstance:
   m_ObjectHideFlags: 0

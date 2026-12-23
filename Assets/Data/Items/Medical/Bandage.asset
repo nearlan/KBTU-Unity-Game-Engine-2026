@@ -19,5 +19,5 @@ MonoBehaviour:
   size: {x: 1, y: 1}
   worldPrefab: {fileID: 4621908719657690512, guid: 1631bc16734c11c4ab265984ea6d1727, type: 3}
   healAmount: 15
-  useClip: {fileID: 0}
+  useClip: {fileID: 8300000, guid: e2b40b93b8594bcbb9ee04726e0c356e, type: 3}
   useVolume: 0.8

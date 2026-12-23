@@ -66,64 +66,75 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
         public int ResolvePoint(WormSimulation simulation, int i)
         {
             NativeArray<Vector3> positions = simulation.Positions;
-            float radius = simulation.Radii[i];
             Vector3 position = positions[i];
-            int queries = 0;
+            int queries = 1;
 
             using (SweepMarker.Auto())
             {
-                Vector3 start = simulation.Previous[i];
-                Vector3 motion = position - start;
-                float distance = motion.magnitude;
-                if (distance > radius * SweepThreshold)
-                {
+                if (Sweep(simulation, i, ref position))
                     queries++;
-                    Vector3 direction = motion / distance;
-                    if (UnityEngine.Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit, distance, mask, QueryTriggerInteraction.Ignore)
-                        && hit.distance > 0f && !IsIgnored(hit.collider))
-                    {
-                        Vector3 remaining = direction * (distance - hit.distance);
-                        float into = Vector3.Dot(remaining, hit.normal);
-                        if (into < 0f)
-                            remaining -= hit.normal * into;
-
-                        position = start + direction * hit.distance + remaining + hit.normal * Skin;
-                        simulation.MarkContact(i, hit.normal);
-                    }
-                }
             }
 
             using (OverlapMarker.Auto())
-            {
-                queries++;
-                int count = UnityEngine.Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask, QueryTriggerInteraction.Ignore);
-                for (int c = 0; c < count; c++)
-                {
-                    Collider other = overlaps[c];
-                    if (IsIgnored(other))
-                        continue;
-
-                    if (other is TerrainCollider terrainCollider)
-                    {
-                        ResolveTerrain(simulation, i, terrainCollider, ref position, radius);
-                        continue;
-                    }
-
-                    probe.radius = radius + ContactMargin;
-                    Transform otherTransform = other.transform;
-                    if (UnityEngine.Physics.ComputePenetration(probe, position, Quaternion.identity, other, otherTransform.position, otherTransform.rotation,
-                            out Vector3 push, out float depth))
-                    {
-                        float penetration = depth - ContactMargin;
-                        if (penetration > 0f)
-                            position += push * (penetration + Skin);
-                        simulation.MarkContact(i, push);
-                    }
-                }
-            }
+                PushOut(simulation, i, ref position);
 
             positions[i] = position;
             return queries;
+        }
+
+        private bool Sweep(WormSimulation simulation, int i, ref Vector3 position)
+        {
+            float radius = simulation.Radii[i];
+            Vector3 start = simulation.Previous[i];
+            Vector3 motion = position - start;
+            float distance = motion.magnitude;
+            if (distance <= radius * SweepThreshold)
+                return false;
+
+            Vector3 direction = motion / distance;
+            bool hasHit = UnityEngine.Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit, distance,
+                mask, QueryTriggerInteraction.Ignore);
+            if (!hasHit || hit.distance <= 0f || IsIgnored(hit.collider))
+                return true;
+
+            Vector3 remaining = direction * (distance - hit.distance);
+            float into = Vector3.Dot(remaining, hit.normal);
+            if (into < 0f)
+                remaining -= hit.normal * into;
+
+            position = start + direction * hit.distance + remaining + hit.normal * Skin;
+            simulation.MarkContact(i, hit.normal);
+            return true;
+        }
+
+        private void PushOut(WormSimulation simulation, int i, ref Vector3 position)
+        {
+            float radius = simulation.Radii[i];
+            int count = UnityEngine.Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask,
+                QueryTriggerInteraction.Ignore);
+            for (int c = 0; c < count; c++)
+            {
+                Collider other = overlaps[c];
+                if (IsIgnored(other))
+                    continue;
+
+                if (other is TerrainCollider terrainCollider)
+                {
+                    ResolveTerrain(simulation, i, terrainCollider, ref position, radius);
+                    continue;
+                }
+
+                probe.radius = radius + ContactMargin;
+                Transform otherTransform = other.transform;
+                if (!UnityEngine.Physics.ComputePenetration(probe, position, Quaternion.identity, other,
+                        otherTransform.position, otherTransform.rotation, out Vector3 push, out float depth))
+                    continue;
+
+                float penetration = depth - ContactMargin;
+                if (penetration > 0f)
+                    position += push * (penetration + Skin);
+                simulation.MarkContact(i, push);
+            }
         }
 
         public int Collect(Vector3 min, Vector3 max, ref Collider[] results)
@@ -134,7 +145,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             Vector3 center = (min + max) * 0.5f;
             Vector3 halfExtents = (max - min) * 0.5f;
             int found;
-            while ((found = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, results, Quaternion.identity, mask, QueryTriggerInteraction.Ignore)) == results.Length)
+            while ((found = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, results, Quaternion.identity, mask,
+                QueryTriggerInteraction.Ignore)) == results.Length)
                 results = new Collider[results.Length * 2];
 
             int count = 0;
@@ -163,7 +175,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             return IgnoredRoot != null && other.transform.IsChildOf(IgnoredRoot);
         }
 
-        private static void ResolveTerrain(WormSimulation simulation, int point, TerrainCollider terrainCollider, ref Vector3 position, float radius)
+        private static void ResolveTerrain(WormSimulation simulation, int point, TerrainCollider terrainCollider,
+            ref Vector3 position, float radius)
         {
             Terrain terrain = terrainCollider.GetComponent<Terrain>();
             if (terrain == null || terrain.terrainData == null)

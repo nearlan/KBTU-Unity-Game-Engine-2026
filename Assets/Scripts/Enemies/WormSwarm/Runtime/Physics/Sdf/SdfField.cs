@@ -128,9 +128,12 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
 
         public void Dispose()
         {
-            if (Volumes.IsCreated) Volumes.Dispose();
-            if (Offsets.IsCreated) Offsets.Dispose();
-            if (Values.IsCreated) Values.Dispose();
+            if (Volumes.IsCreated)
+                Volumes.Dispose();
+            if (Offsets.IsCreated)
+                Offsets.Dispose();
+            if (Values.IsCreated)
+                Values.Dispose();
         }
 
         private float Fetch(SdfVolumeHeader h, int3 voxel)

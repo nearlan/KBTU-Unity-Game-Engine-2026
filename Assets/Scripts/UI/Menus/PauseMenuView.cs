@@ -18,11 +18,7 @@ namespace RUSH.UI.Menus
     {
         private static readonly Color BackdropColor = new(0f, 0f, 0f, 0.55f);
         private static readonly Color PanelColor = new(0.07f, 0.08f, 0.07f, 0.94f);
-        private static readonly Color ButtonColor = new(0.16f, 0.17f, 0.15f, 0.95f);
-        private static readonly Color PrimaryButtonColor = new(0.22f, 0.23f, 0.19f, 0.98f);
         private static readonly Color DisabledButtonColor = new(0.12f, 0.13f, 0.11f, 0.62f);
-        private static readonly Color AccentColor = new(0.96f, 0.78f, 0.25f, 1f);
-        private static readonly Color TextColor = new(0.92f, 0.90f, 0.85f, 1f);
         private static readonly Color MutedTextColor = new(0.92f, 0.90f, 0.85f, 0.55f);
         private static readonly Color SliderTrackColor = new(0.16f, 0.17f, 0.15f, 1f);
 
@@ -63,6 +59,9 @@ namespace RUSH.UI.Menus
         public static bool IsGamePaused { get; private set; }
         public bool IsPaused { get; private set; }
 
+        private bool IsCraftingOpen => craftingWindow != null && craftingWindow.IsOpen;
+        private bool IsInventoryOpen => inventoryWindow != null && inventoryWindow.IsOpen;
+
         public static string FormatSurvivalTime(float seconds)
         {
             int total = Mathf.Max(0, Mathf.FloorToInt(seconds));
@@ -101,12 +100,12 @@ namespace RUSH.UI.Menus
             if (owner != null)
                 owner.Died -= HandleOwnerDied;
 
-            ForceRestoreRuntimeState();
+            ClosePauseMenu();
         }
 
         private void OnDestroy()
         {
-            ForceRestoreRuntimeState();
+            ClosePauseMenu();
 
             if (canvasRoot != null)
                 Destroy(canvasRoot);
@@ -127,35 +126,29 @@ namespace RUSH.UI.Menus
             if (owner != null && owner.IsDead)
                 return;
 
-            bool craftingOpenNow = craftingWindow != null && craftingWindow.IsOpen;
-            if (craftingOpenNow || craftingWasOpen)
+            if (IsCraftingOpen || craftingWasOpen)
                 return;
-
-            bool inventoryOpenNow = inventoryWindow != null && inventoryWindow.IsOpen;
-            if (!IsPaused && (inventoryOpenNow || inventoryWasOpen))
-            {
-                if (inventoryOpenNow)
-                    inventoryWindow.SetOpen(false);
-                return;
-            }
 
             if (IsPaused)
-            {
-                if (settingsPanel != null && settingsPanel.activeSelf)
-                    ShowMainPausePanel();
-                else
-                    Resume();
-            }
-            else if (escapePressed || gamepadStartPressed)
-            {
+                StepBack();
+            else if (IsInventoryOpen)
+                inventoryWindow.SetOpen(false);
+            else if (!inventoryWasOpen)
                 Pause();
-            }
         }
 
         private void LateUpdate()
         {
-            craftingWasOpen = craftingWindow != null && craftingWindow.IsOpen;
-            inventoryWasOpen = inventoryWindow != null && inventoryWindow.IsOpen;
+            craftingWasOpen = IsCraftingOpen;
+            inventoryWasOpen = IsInventoryOpen;
+        }
+
+        private void StepBack()
+        {
+            if (settingsPanel != null && settingsPanel.activeSelf)
+                ShowMainPausePanel();
+            else
+                Resume();
         }
 
         public void Pause()
@@ -166,21 +159,8 @@ namespace RUSH.UI.Menus
             CacheReferences();
             EnsureUI();
 
-            IsPaused = true;
-            IsGamePaused = true;
-
-            Time.timeScale = 0f;
-            AudioListener.pause = true;
-
-            if (movement != null)
-                movement.InputBlocked = true;
-
-            if (weapons != null)
-                weapons.InputBlocked = true;
-
-            if (look != null)
-                look.InputBlocked = true;
-
+            SetPaused(true);
+            SetInputBlocked(true);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
@@ -197,27 +177,39 @@ namespace RUSH.UI.Menus
             if (!IsPaused)
                 return;
 
-            IsPaused = false;
-            IsGamePaused = false;
+            ClosePauseMenu();
+            if (owner == null || !owner.IsDead)
+                SetInputBlocked(false);
+        }
 
+        private void ClosePauseMenu()
+        {
+            if (!IsPaused)
+                return;
+
+            SetPaused(false);
             if (canvasRoot != null)
                 canvasRoot.SetActive(false);
+        }
 
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
+        private void SetPaused(bool paused)
+        {
+            IsPaused = paused;
+            IsGamePaused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            AudioListener.pause = paused;
+        }
 
-            bool alive = owner == null || !owner.IsDead;
-            if (alive)
-            {
-                if (movement != null)
-                    movement.InputBlocked = false;
+        private void SetInputBlocked(bool blocked)
+        {
+            if (movement != null)
+                movement.InputBlocked = blocked;
 
-                if (weapons != null)
-                    weapons.InputBlocked = false;
+            if (weapons != null)
+                weapons.InputBlocked = blocked;
 
-                if (look != null)
-                    look.InputBlocked = false;
-            }
+            if (look != null)
+                look.InputBlocked = blocked;
         }
 
         private static bool CanSave()
@@ -278,68 +270,38 @@ namespace RUSH.UI.Menus
             }
 
             isLoading = true;
-            IsPaused = false;
-            IsGamePaused = false;
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
+            SetPaused(false);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
             SceneManager.LoadScene(mainMenuSceneName, LoadSceneMode.Single);
         }
 
-        private void HandleOwnerDied(Entity entity)
-        {
-            if (!IsPaused)
-                return;
-
-            IsPaused = false;
-            IsGamePaused = false;
-
-            if (canvasRoot != null)
-                canvasRoot.SetActive(false);
-
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-        }
-
-        private void ForceRestoreRuntimeState()
-        {
-            if (!IsPaused)
-                return;
-
-            IsPaused = false;
-            IsGamePaused = false;
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-
-            if (canvasRoot != null)
-                canvasRoot.SetActive(false);
-        }
+        private void HandleOwnerDied(Entity entity) => ClosePauseMenu();
 
         private void CacheReferences()
         {
             Player player = GetComponentInParent<Player>();
-            if (player != null)
-            {
-                if (owner == null)
-                    owner = player;
+            if (player == null)
+                return;
 
-                if (look == null)
-                    look = player.GetComponent<PlayerLook>();
+            if (owner == null)
+                owner = player;
 
-                if (movement == null)
-                    movement = player.GetComponent<PlayerMovement>();
+            if (look == null)
+                look = player.GetComponent<PlayerLook>();
 
-                if (weapons == null)
-                    weapons = player.GetComponent<PlayerWeaponHandler>();
+            if (movement == null)
+                movement = player.GetComponent<PlayerMovement>();
 
-                if (inventoryWindow == null)
-                    inventoryWindow = player.GetComponentInChildren<InventoryWindow>(true);
+            if (weapons == null)
+                weapons = player.GetComponent<PlayerWeaponHandler>();
 
-                if (craftingWindow == null)
-                    craftingWindow = player.GetComponentInChildren<CraftingWindow>(true);
-            }
+            if (inventoryWindow == null)
+                inventoryWindow = player.GetComponentInChildren<InventoryWindow>(true);
+
+            if (craftingWindow == null)
+                craftingWindow = player.GetComponentInChildren<CraftingWindow>(true);
         }
 
         private void RefreshSaveButtonState()
@@ -352,10 +314,10 @@ namespace RUSH.UI.Menus
 
             Image bg = saveButton.GetComponent<Image>();
             if (bg != null)
-                bg.color = canSave ? ButtonColor : DisabledButtonColor;
+                bg.color = canSave ? MenuUi.ButtonColor : DisabledButtonColor;
 
             if (saveLabel != null)
-                saveLabel.color = canSave ? TextColor : MutedTextColor;
+                saveLabel.color = canSave ? MenuUi.TextColor : MutedTextColor;
 
             if (canSave && saveBadgeText != null)
                 saveBadgeText.gameObject.SetActive(false);
@@ -369,27 +331,27 @@ namespace RUSH.UI.Menus
             if (volumeSlider != null)
                 volumeSlider.SetValueWithoutNotify(volume);
             if (volumeValueLabel != null)
-                volumeValueLabel.text = $"{Mathf.RoundToInt(volume * 100f)}%";
+                volumeValueLabel.text = MenuSettingsPanel.FormatVolume(volume);
 
             bool isFullscreen = MenuSettingsPanel.CurrentFullscreen;
             if (fullscreenToggle != null)
                 fullscreenToggle.SetIsOnWithoutNotify(isFullscreen);
             if (fullscreenValueLabel != null)
-                fullscreenValueLabel.text = isFullscreen ? "Вкл" : "Выкл";
+                fullscreenValueLabel.text = MenuSettingsPanel.FormatFullscreen(isFullscreen);
         }
 
         private void HandleVolumeChanged(float value)
         {
             MenuSettingsPanel.SetVolume(value);
             if (volumeValueLabel != null)
-                volumeValueLabel.text = $"{Mathf.RoundToInt(Mathf.Clamp01(value) * 100f)}%";
+                volumeValueLabel.text = MenuSettingsPanel.FormatVolume(value);
         }
 
         private void HandleFullscreenChanged(bool isFullscreen)
         {
             MenuSettingsPanel.SetFullscreen(isFullscreen);
             if (fullscreenValueLabel != null)
-                fullscreenValueLabel.text = isFullscreen ? "Вкл" : "Выкл";
+                fullscreenValueLabel.text = MenuSettingsPanel.FormatFullscreen(isFullscreen);
         }
 
         private void EnsureUI()
@@ -415,19 +377,11 @@ namespace RUSH.UI.Menus
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
 
-            GameObject backdrop = new("Backdrop", typeof(RectTransform), typeof(Image));
-            backdrop.layer = canvasRoot.layer;
-            RectTransform backdropRect = (RectTransform)backdrop.transform;
-            backdropRect.SetParent(canvasRoot.transform, false);
-            backdropRect.anchorMin = Vector2.zero;
-            backdropRect.anchorMax = Vector2.one;
-            backdropRect.offsetMin = Vector2.zero;
-            backdropRect.offsetMax = Vector2.zero;
-            backdrop.GetComponent<Image>().color = BackdropColor;
+            RectTransform backdrop = MenuUi.CreateImage("Backdrop", canvasRoot.transform, BackdropColor).rectTransform;
+            MenuUi.Stretch(backdrop);
 
-            BuildMainPausePanel(backdropRect);
-            BuildSettingsPanel(backdropRect);
-
+            BuildMainPausePanel(backdrop);
+            BuildSettingsPanel(backdrop);
             canvasRoot.SetActive(false);
         }
 
@@ -443,360 +397,190 @@ namespace RUSH.UI.Menus
             if (invPanel == null)
                 return;
 
-            Image invPanelImg = invPanel.GetComponent<Image>();
-            if (invPanelImg != null)
-                panelSprite = invPanelImg.sprite;
+            panelSprite = SpriteOf(invPanel);
+            dividerSprite = SpriteOf(invPanel.Find("Divider"));
+            buttonSprite = SpriteOf(invPanel.Find("Backpack/Cell_00"));
+            bodyFont = FontOf(invPanel.Find("BackpackLabel"), uiFont);
+            headerFont = FontOf(invPanel.Find("Title"), uiFont != null ? uiFont : bodyFont);
+        }
 
-            Transform invDivider = invPanel.Find("Divider");
-            if (invDivider != null && invDivider.TryGetComponent(out Image dividerImg))
-                dividerSprite = dividerImg.sprite;
+        private static Sprite SpriteOf(Transform source)
+        {
+            return source != null && source.TryGetComponent(out Image image) ? image.sprite : null;
+        }
 
-            Transform invCell = invPanel.Find("Backpack/Cell_00");
-            if (invCell != null && invCell.TryGetComponent(out Image cellImg))
-                buttonSprite = cellImg.sprite;
-
-            Transform invTitle = invPanel.Find("Title");
-            if (invTitle != null && invTitle.TryGetComponent(out TMP_Text titleTmp) && titleTmp.font != null)
-                headerFont = titleTmp.font;
-
-            Transform invLabel = invPanel.Find("BackpackLabel");
-            if (invLabel != null && invLabel.TryGetComponent(out TMP_Text labelTmp) && labelTmp.font != null)
-                bodyFont = labelTmp.font;
+        private static TMP_FontAsset FontOf(Transform source, TMP_FontAsset fallback)
+        {
+            return source != null && source.TryGetComponent(out TMP_Text text) && text.font != null ? text.font : fallback;
         }
 
         private void BuildMainPausePanel(Transform parent)
         {
-            mainPanel = CreateCard("PausePanel", parent, new Vector2(640f, 476f));
-            RectTransform panelRect = (RectTransform)mainPanel.transform;
+            RectTransform panel = CreateCard("PausePanel", parent, new Vector2(640f, 476f));
+            mainPanel = panel.gameObject;
 
-            CreateText("Title", "ПАУЗА", panelRect, 48f, TextColor, TextAlignmentOptions.Left,
-                new Vector2(0f, 1f), new Vector2(0.45f, 1f), new Vector2(0f, 1f), new Vector2(48f, -28f),
-                new Vector2(0f, 56f), headerFont);
+            CreateLeftText("Title", "ПАУЗА", panel, headerFont, 48f, 0.45f, new Vector2(48f, -28f), 56f);
+            survivalTimeLabel = CreateRightText("SurvivalTime", "ВРЕМЯ ВЫЖИВАНИЯ  00:00", panel, 28f, 0.35f,
+                new Vector2(-48f, -40f), 40f);
+            CreateDivider(panel, -96f);
 
-            survivalTimeLabel = CreateText("SurvivalTime", "ВРЕМЯ ВЫЖИВАНИЯ  00:00", panelRect, 28f, AccentColor,
-                TextAlignmentOptions.Right, new Vector2(0.35f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-48f, -40f), new Vector2(0f, 40f), bodyFont);
+            RectTransform buttons = MenuUi.CreateRect("Buttons", panel);
+            MenuUi.Stretch(buttons, new Vector2(48f, 38f), new Vector2(-48f, -124f));
+            MenuUi.AddVerticalLayout(buttons, 14f);
 
-            CreateDivider(panelRect, -96f);
-
-            GameObject listObj = new("Buttons", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            listObj.layer = mainPanel.layer;
-            RectTransform listRect = (RectTransform)listObj.transform;
-            listRect.SetParent(panelRect, false);
-            listRect.anchorMin = new Vector2(0f, 0f);
-            listRect.anchorMax = new Vector2(1f, 1f);
-            listRect.offsetMin = new Vector2(48f, 38f);
-            listRect.offsetMax = new Vector2(-48f, -124f);
-
-            VerticalLayoutGroup layout = listObj.GetComponent<VerticalLayoutGroup>();
-            layout.spacing = 14f;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
+            resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", buttons, true, out _);
             resumeButton.onClick.AddListener(Resume);
 
-            saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", listRect, false, "НЕДОСТУПНО", out saveBadgeText);
-            saveLabel = saveButton.transform.Find("Label").GetComponent<TMP_Text>();
+            saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", buttons, false, out saveLabel);
+            saveLabel.color = MutedTextColor;
+            saveBadgeText = CreateBadge(saveButton.transform, "НЕДОСТУПНО");
             saveButton.onClick.AddListener(HandleSaveClicked);
 
-            settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
+            settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", buttons, false, out _);
             settingsButton.onClick.AddListener(HandleSettingsClicked);
 
-            Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", listRect, false, null, out _);
+            Button menuButton = CreateButton("MainMenuButton", "В ГЛАВНОЕ МЕНЮ", buttons, false, out _);
             menuButton.onClick.AddListener(HandleMainMenuClicked);
         }
 
         private void BuildSettingsPanel(Transform parent)
         {
-            settingsPanel = CreateCard("PauseSettingsPanel", parent, new Vector2(640f, 430f));
-            RectTransform panelRect = (RectTransform)settingsPanel.transform;
+            RectTransform panel = CreateCard("PauseSettingsPanel", parent, new Vector2(640f, 430f));
+            settingsPanel = panel.gameObject;
 
-            CreateText("Title", "НАСТРОЙКИ", panelRect, 48f, TextColor, TextAlignmentOptions.Left,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(48f, -28f),
-                new Vector2(-96f, 56f), headerFont);
+            TMP_Text title = CreateLeftText("Title", "НАСТРОЙКИ", panel, headerFont, 48f, 1f, new Vector2(48f, -28f), 56f);
+            title.rectTransform.sizeDelta = new Vector2(-96f, 56f);
+            CreateDivider(panel, -96f);
 
-            CreateDivider(panelRect, -96f);
-
-            CreateText("VolumeLabel", "ГРОМКОСТЬ", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
-                new Vector2(0f, 1f), new Vector2(0.7f, 1f), new Vector2(0f, 1f), new Vector2(48f, -126f),
-                new Vector2(0f, 36f), bodyFont);
-
-            volumeValueLabel = CreateText("VolumeValue", "100%", panelRect, 26f, AccentColor, TextAlignmentOptions.Right,
-                new Vector2(0.7f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -126f),
-                new Vector2(0f, 36f), bodyFont);
-
-            volumeSlider = CreateSlider(panelRect, -174f);
+            CreateLeftText("VolumeLabel", "ГРОМКОСТЬ", panel, bodyFont, 26f, 0.7f, new Vector2(48f, -126f), 36f);
+            volumeValueLabel = CreateRightText("VolumeValue", "100%", panel, 26f, 0.7f, new Vector2(-48f, -126f), 36f);
+            volumeSlider = CreateSlider(panel, -174f);
             volumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
 
-            CreateText("FullscreenLabel", "ПОЛНЫЙ ЭКРАН", panelRect, 26f, TextColor, TextAlignmentOptions.Left,
-                new Vector2(0f, 1f), new Vector2(0.65f, 1f), new Vector2(0f, 1f), new Vector2(48f, -242f),
-                new Vector2(0f, 40f), bodyFont);
-
-            fullscreenValueLabel = CreateText("FullscreenValue", "Вкл", panelRect, 24f, AccentColor,
-                TextAlignmentOptions.Right, new Vector2(0.55f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-104f, -242f), new Vector2(0f, 40f), bodyFont);
-
-            fullscreenToggle = CreateToggle(panelRect, -242f);
+            CreateLeftText("FullscreenLabel", "ПОЛНЫЙ ЭКРАН", panel, bodyFont, 26f, 0.65f, new Vector2(48f, -242f), 40f);
+            fullscreenValueLabel = CreateRightText("FullscreenValue", "Вкл", panel, 24f, 0.55f, new Vector2(-104f, -242f), 40f);
+            fullscreenToggle = CreateToggle(panel, -242f);
             fullscreenToggle.onValueChanged.AddListener(HandleFullscreenChanged);
 
-            GameObject backHolder = new("BackHolder", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            backHolder.layer = settingsPanel.layer;
-            RectTransform backRect = (RectTransform)backHolder.transform;
-            backRect.SetParent(panelRect, false);
-            backRect.anchorMin = new Vector2(0f, 0f);
-            backRect.anchorMax = new Vector2(1f, 0f);
-            backRect.pivot = new Vector2(0.5f, 0f);
-            backRect.anchoredPosition = new Vector2(0f, 36f);
-            backRect.sizeDelta = new Vector2(-96f, 64f);
+            RectTransform backHolder = MenuUi.CreateRect("BackHolder", panel);
+            MenuUi.Place(backHolder, Vector2.zero, Vector2.right, new Vector2(0.5f, 0f), new Vector2(0f, 36f),
+                new Vector2(-96f, 64f));
+            MenuUi.AddVerticalLayout(backHolder, 0f).childForceExpandHeight = true;
 
-            VerticalLayoutGroup backLayout = backHolder.GetComponent<VerticalLayoutGroup>();
-            backLayout.childControlWidth = true;
-            backLayout.childControlHeight = true;
-            backLayout.childForceExpandWidth = true;
-            backLayout.childForceExpandHeight = true;
-
-            Button backButton = CreateButton("BackButton", "НАЗАД", backRect, true, null, out _);
+            Button backButton = CreateButton("BackButton", "НАЗАД", backHolder, true, out _);
             backButton.onClick.AddListener(ShowMainPausePanel);
 
             settingsPanel.SetActive(false);
         }
 
-        private GameObject CreateCard(string name, Transform parent, Vector2 size)
+        private RectTransform CreateCard(string name, Transform parent, Vector2 size)
         {
-            GameObject card = new(name, typeof(RectTransform), typeof(Image));
-            card.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)card.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = size;
-
-            Image bg = card.GetComponent<Image>();
-            bg.sprite = panelSprite;
-            bg.color = PanelColor;
-            bg.type = panelSprite != null && panelSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            bg.pixelsPerUnitMultiplier = 2f;
-
+            RectTransform card = MenuUi.CreateImage(name, parent, PanelColor, panelSprite, 2f).rectTransform;
+            MenuUi.Place(card, MenuUi.Center, MenuUi.Center, MenuUi.Center, Vector2.zero, size);
             return card;
         }
 
-        private void CreateDivider(Transform parent, float yOffset)
+        private void CreateDivider(Transform parent, float top)
         {
-            GameObject line = new("Divider", typeof(RectTransform), typeof(Image));
-            line.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)line.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, yOffset);
-            rect.sizeDelta = new Vector2(-96f, 6f);
-
-            Image img = line.GetComponent<Image>();
-            img.sprite = dividerSprite;
-            img.color = AccentColor;
-            img.type = dividerSprite != null && dividerSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            img.raycastTarget = false;
+            Image line = MenuUi.CreateImage("Divider", parent, MenuUi.AccentColor, dividerSprite);
+            PlaceRow(line.rectTransform, top, 6f);
+            line.raycastTarget = false;
         }
 
-        private TMP_Text CreateText(string name, string content, Transform parent, float fontSize, Color color,
-            TextAlignmentOptions alignment, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
-            Vector2 anchoredPos, Vector2 sizeDelta, TMP_FontAsset font = null)
+        private static void PlaceRow(RectTransform rect, float top, float height)
         {
-            GameObject obj = new(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            obj.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)obj.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = pivot;
-            rect.anchoredPosition = anchoredPos;
-            rect.sizeDelta = sizeDelta;
-
-            TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
-            TMP_FontAsset chosenFont = font != null ? font : bodyFont;
-            if (chosenFont != null)
-                tmp.font = chosenFont;
-            tmp.text = content;
-            tmp.fontSize = fontSize;
-            tmp.color = color;
-            tmp.alignment = alignment;
-            tmp.raycastTarget = false;
-            return tmp;
+            MenuUi.Place(rect, Vector2.up, Vector2.one, new Vector2(0.5f, 1f), new Vector2(0f, top), new Vector2(-96f, height));
         }
 
-        private Button CreateButton(string name, string text, Transform parent, bool isPrimary, string badgeText,
-            out TMP_Text badgeLabel)
+        private static TMP_Text CreateLeftText(string name, string content, Transform parent, TMP_FontAsset font,
+            float fontSize, float rightAnchor, Vector2 position, float height)
         {
-            badgeLabel = null;
+            TMP_Text text = MenuUi.CreateText(name, parent, content, font, fontSize, MenuUi.TextColor, TextAlignmentOptions.Left);
+            MenuUi.Place(text.rectTransform, Vector2.up, new Vector2(rightAnchor, 1f), Vector2.up, position,
+                new Vector2(0f, height));
+            return text;
+        }
 
-            GameObject btnObj = new(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            btnObj.layer = parent.gameObject.layer;
-            btnObj.transform.SetParent(parent, false);
+        private TMP_Text CreateRightText(string name, string content, Transform parent, float fontSize, float leftAnchor,
+            Vector2 position, float height)
+        {
+            TMP_Text text = MenuUi.CreateText(name, parent, content, bodyFont, fontSize, MenuUi.AccentColor,
+                TextAlignmentOptions.Right);
+            MenuUi.Place(text.rectTransform, new Vector2(leftAnchor, 1f), Vector2.one, Vector2.one, position,
+                new Vector2(0f, height));
+            return text;
+        }
 
-            btnObj.GetComponent<LayoutElement>().preferredHeight = 66f;
-
-            Image bg = btnObj.GetComponent<Image>();
-            bg.sprite = buttonSprite;
-            bg.color = isPrimary ? PrimaryButtonColor : ButtonColor;
-            bg.type = buttonSprite != null && buttonSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            bg.pixelsPerUnitMultiplier = 2.2f;
-
-            GameObject barObj = new("AccentBar", typeof(RectTransform), typeof(Image));
-            barObj.layer = btnObj.layer;
-            RectTransform barRect = (RectTransform)barObj.transform;
-            barRect.SetParent(btnObj.transform, false);
-            barRect.anchorMin = new Vector2(0f, 0f);
-            barRect.anchorMax = new Vector2(0f, 1f);
-            barRect.pivot = new Vector2(0f, 0.5f);
-            barRect.anchoredPosition = new Vector2(8f, 0f);
-            barRect.sizeDelta = new Vector2(6f, -18f);
-
-            Image barImage = barObj.GetComponent<Image>();
-            barImage.color = AccentColor;
-            barImage.raycastTarget = false;
-
-            Button button = btnObj.GetComponent<Button>();
-            button.targetGraphic = bg;
+        private Button CreateButton(string name, string text, Transform parent, bool isPrimary, out TMP_Text label)
+        {
+            Button button = MenuUi.CreateButton(name, parent, isPrimary, 0.08f, buttonSprite, 2.2f);
             ColorBlock colors = button.colors;
-            colors.normalColor = new Color(0.92f, 0.92f, 0.92f, 1f);
-            colors.highlightedColor = new Color(1.1f, 1.06f, 0.96f, 1f);
-            colors.pressedColor = new Color(0.74f, 0.71f, 0.64f, 1f);
             colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.8f);
-            colors.colorMultiplier = 1.1f;
-            colors.fadeDuration = 0.08f;
             button.colors = colors;
 
-            TMP_Text label = CreateText("Label", text, btnObj.transform, 28f, isPrimary ? AccentColor : TextColor,
-                TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero,
-                Vector2.zero, bodyFont);
-            label.rectTransform.offsetMin = new Vector2(28f, 0f);
-            label.rectTransform.offsetMax = new Vector2(-24f, 0f);
+            Image accentBar = MenuUi.CreateAccentBar(button.transform, 8f, 18f);
+            label = MenuUi.CreateText("Label", button.transform, text, bodyFont, 28f,
+                isPrimary ? MenuUi.AccentColor : MenuUi.TextColor, TextAlignmentOptions.MidlineLeft);
+            MenuUi.Stretch(label.rectTransform, new Vector2(28f, 0f), new Vector2(-24f, 0f));
 
-            if (!string.IsNullOrEmpty(badgeText))
-            {
-                label.color = MutedTextColor;
-                badgeLabel = CreateText("Badge", badgeText, btnObj.transform, 20f, MutedTextColor,
-                    TextAlignmentOptions.MidlineRight, new Vector2(0.6f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f),
-                    Vector2.zero, Vector2.zero, bodyFont);
-                badgeLabel.rectTransform.offsetMax = new Vector2(-24f, 0f);
-            }
-
-            MenuButtonHover hover = btnObj.AddComponent<MenuButtonHover>();
-            hover.Configure(label.rectTransform, barImage, isPrimary, 8f);
-
+            button.gameObject.AddComponent<MenuButtonHover>().Configure(label.rectTransform, accentBar, isPrimary);
             return button;
         }
 
-        private Slider CreateSlider(Transform parent, float yOffset)
+        private TMP_Text CreateBadge(Transform button, string text)
         {
-            GameObject sliderObj = new("VolumeSlider", typeof(RectTransform), typeof(Slider));
-            sliderObj.layer = parent.gameObject.layer;
-            RectTransform sliderRect = (RectTransform)sliderObj.transform;
-            sliderRect.SetParent(parent, false);
-            sliderRect.anchorMin = new Vector2(0f, 1f);
-            sliderRect.anchorMax = new Vector2(1f, 1f);
-            sliderRect.pivot = new Vector2(0.5f, 1f);
-            sliderRect.anchoredPosition = new Vector2(0f, yOffset);
-            sliderRect.sizeDelta = new Vector2(-96f, 30f);
+            TMP_Text badge = MenuUi.CreateText("Badge", button, text, bodyFont, 20f, MutedTextColor,
+                TextAlignmentOptions.MidlineRight);
+            RectTransform rect = badge.rectTransform;
+            MenuUi.Place(rect, new Vector2(0.6f, 0f), Vector2.one, new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero);
+            rect.offsetMax = new Vector2(-24f, 0f);
+            return badge;
+        }
 
-            GameObject bgObj = new("Background", typeof(RectTransform), typeof(Image));
-            bgObj.layer = sliderObj.layer;
-            RectTransform bgRect = (RectTransform)bgObj.transform;
-            bgRect.SetParent(sliderRect, false);
-            bgRect.anchorMin = new Vector2(0f, 0.3f);
-            bgRect.anchorMax = new Vector2(1f, 0.7f);
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
-            bgObj.GetComponent<Image>().color = SliderTrackColor;
+        private static Slider CreateSlider(Transform parent, float top)
+        {
+            Slider slider = MenuUi.CreateRect("VolumeSlider", parent).gameObject.AddComponent<Slider>();
+            RectTransform root = (RectTransform)slider.transform;
+            PlaceRow(root, top, 30f);
 
-            GameObject fillArea = new("FillArea", typeof(RectTransform));
-            fillArea.layer = sliderObj.layer;
-            RectTransform fillAreaRect = (RectTransform)fillArea.transform;
-            fillAreaRect.SetParent(sliderRect, false);
-            fillAreaRect.anchorMin = new Vector2(0f, 0.3f);
-            fillAreaRect.anchorMax = new Vector2(1f, 0.7f);
-            fillAreaRect.offsetMin = Vector2.zero;
-            fillAreaRect.offsetMax = Vector2.zero;
+            Vector2 trackMin = new(0f, 0.3f);
+            Vector2 trackMax = new(1f, 0.7f);
+            Image track = MenuUi.CreateImage("Background", root, SliderTrackColor);
+            MenuUi.Place(track.rectTransform, trackMin, trackMax, MenuUi.Center, Vector2.zero, Vector2.zero);
 
-            GameObject fillObj = new("Fill", typeof(RectTransform), typeof(Image));
-            fillObj.layer = sliderObj.layer;
-            RectTransform fillRect = (RectTransform)fillObj.transform;
-            fillRect.SetParent(fillAreaRect, false);
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = Vector2.zero;
-            fillRect.offsetMax = Vector2.zero;
-            fillObj.GetComponent<Image>().color = AccentColor;
+            RectTransform fillArea = MenuUi.CreateRect("FillArea", root);
+            MenuUi.Place(fillArea, trackMin, trackMax, MenuUi.Center, Vector2.zero, Vector2.zero);
+            Image fill = MenuUi.CreateImage("Fill", fillArea, MenuUi.AccentColor);
+            MenuUi.Stretch(fill.rectTransform);
 
-            GameObject handleArea = new("HandleSlideArea", typeof(RectTransform));
-            handleArea.layer = sliderObj.layer;
-            RectTransform handleAreaRect = (RectTransform)handleArea.transform;
-            handleAreaRect.SetParent(sliderRect, false);
-            handleAreaRect.anchorMin = Vector2.zero;
-            handleAreaRect.anchorMax = Vector2.one;
-            handleAreaRect.offsetMin = new Vector2(10f, 0f);
-            handleAreaRect.offsetMax = new Vector2(-10f, 0f);
+            RectTransform handleArea = MenuUi.CreateRect("HandleSlideArea", root);
+            MenuUi.Stretch(handleArea, new Vector2(10f, 0f), new Vector2(-10f, 0f));
+            Image handle = MenuUi.CreateImage("Handle", handleArea, MenuUi.TextColor);
+            handle.rectTransform.sizeDelta = new Vector2(20f, 30f);
 
-            GameObject handleObj = new("Handle", typeof(RectTransform), typeof(Image));
-            handleObj.layer = sliderObj.layer;
-            RectTransform handleRect = (RectTransform)handleObj.transform;
-            handleRect.SetParent(handleAreaRect, false);
-            handleRect.sizeDelta = new Vector2(20f, 30f);
-            Image handleImage = handleObj.GetComponent<Image>();
-            handleImage.color = TextColor;
-
-            Slider slider = sliderObj.GetComponent<Slider>();
             slider.minValue = 0f;
             slider.maxValue = 1f;
-            slider.fillRect = fillRect;
-            slider.handleRect = handleRect;
-            slider.targetGraphic = handleImage;
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = handle.rectTransform;
+            slider.targetGraphic = handle;
             slider.direction = Slider.Direction.LeftToRight;
             return slider;
         }
 
-        private Toggle CreateToggle(Transform parent, float yOffset)
+        private static Toggle CreateToggle(Transform parent, float top)
         {
-            GameObject toggleObj = new("FullscreenToggle", typeof(RectTransform), typeof(Toggle));
-            toggleObj.layer = parent.gameObject.layer;
-            RectTransform toggleRect = (RectTransform)toggleObj.transform;
-            toggleRect.SetParent(parent, false);
-            toggleRect.anchorMin = new Vector2(1f, 1f);
-            toggleRect.anchorMax = new Vector2(1f, 1f);
-            toggleRect.pivot = new Vector2(1f, 1f);
-            toggleRect.anchoredPosition = new Vector2(-48f, yOffset);
-            toggleRect.sizeDelta = new Vector2(40f, 40f);
+            Toggle toggle = MenuUi.CreateRect("FullscreenToggle", parent).gameObject.AddComponent<Toggle>();
+            MenuUi.Place((RectTransform)toggle.transform, Vector2.one, Vector2.one, Vector2.one, new Vector2(-48f, top),
+                new Vector2(40f, 40f));
 
-            GameObject bgObj = new("Background", typeof(RectTransform), typeof(Image));
-            bgObj.layer = toggleObj.layer;
-            RectTransform bgRect = (RectTransform)bgObj.transform;
-            bgRect.SetParent(toggleRect, false);
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
-            Image bgImage = bgObj.GetComponent<Image>();
-            bgImage.color = ButtonColor;
+            Image box = MenuUi.CreateImage("Background", toggle.transform, MenuUi.ButtonColor);
+            MenuUi.Stretch(box.rectTransform);
 
-            GameObject checkObj = new("Checkmark", typeof(RectTransform), typeof(Image));
-            checkObj.layer = toggleObj.layer;
-            RectTransform checkRect = (RectTransform)checkObj.transform;
-            checkRect.SetParent(bgRect, false);
-            checkRect.anchorMin = Vector2.zero;
-            checkRect.anchorMax = Vector2.one;
-            checkRect.offsetMin = new Vector2(7f, 7f);
-            checkRect.offsetMax = new Vector2(-7f, -7f);
-            Image checkImage = checkObj.GetComponent<Image>();
-            checkImage.color = AccentColor;
+            Image checkmark = MenuUi.CreateImage("Checkmark", box.transform, MenuUi.AccentColor);
+            MenuUi.Stretch(checkmark.rectTransform, new Vector2(7f, 7f), new Vector2(-7f, -7f));
 
-            Toggle toggle = toggleObj.GetComponent<Toggle>();
-            toggle.targetGraphic = bgImage;
-            toggle.graphic = checkImage;
+            toggle.targetGraphic = box;
+            toggle.graphic = checkmark;
             return toggle;
         }
     }

@@ -306,7 +306,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.PlayMode
                 {
                     int i = worm.FirstPoint + k;
                     Vector3 position = simulation.Positions[i];
-                    Assert.IsTrue(float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z), $"Worm {w} point {k} is not finite.");
+                    Assert.IsTrue(float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z),
+                        $"Worm {w} point {k} is not finite.");
                     Assert.GreaterOrEqual(position.y - simulation.Radii[i], -FloorTolerance, $"Worm {w} point {k} is below the floor.");
                     Assert.Less(Mathf.Abs(position.x), ArenaHalfSize, $"Worm {w} point {k} left the arena.");
                     Assert.Less(Mathf.Abs(position.z), ArenaHalfSize, $"Worm {w} point {k} left the arena.");
@@ -314,7 +315,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.PlayMode
                     if (k == worm.PointCount - 1)
                         continue;
 
-                    float error = Mathf.Abs(Vector3.Distance(position, simulation.Positions[i + 1]) - worm.SegmentLength) / worm.SegmentLength;
+                    float error = Mathf.Abs(Vector3.Distance(position,
+                        simulation.Positions[i + 1]) - worm.SegmentLength) / worm.SegmentLength;
                     Assert.LessOrEqual(error, MaxSegmentError, $"Worm {w} segment {k} is stretched by {error:P0}.");
                 }
             }

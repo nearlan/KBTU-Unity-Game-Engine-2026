@@ -24,43 +24,44 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
             SpatialHashGrid grid = new(count, 256);
             try
             {
-            for (int i = 0; i < count; i++)
-            {
-                positions[i] = new float3((float)random.NextDouble() * 4f - 2f, (float)random.NextDouble(), (float)random.NextDouble() * 4f - 2f);
-                radii[i] = radius;
-                pointWorm[i] = i;
-                active[i] = 1;
-                scale[i] = 1f;
-            }
-
-            float cellSize = radius * 2f;
-            grid.ScheduleNeighbors(positions, radii, pointWorm, scale, count, cellSize, 0f,
-                grid.ScheduleBuild(positions, radii, pointWorm, active, count, cellSize, default)).Complete();
-
-            Assert.AreEqual(count, grid.EntryCount);
-
-            HashSet<long> expected = new();
-            for (int i = 0; i < count; i++)
-            {
-                for (int j = 0; j < count; j++)
+                for (int i = 0; i < count; i++)
                 {
-                    if (i != j && math.distancesq(positions[i], positions[j]) < 4f * radius * radius)
-                        expected.Add((long)i * count + j);
+                    positions[i] = new float3((float)random.NextDouble() * 4f - 2f, (float)random.NextDouble(),
+                        (float)random.NextDouble() * 4f - 2f);
+                    radii[i] = radius;
+                    pointWorm[i] = i;
+                    active[i] = 1;
+                    scale[i] = 1f;
                 }
-            }
 
-            HashSet<long> found = new();
-            for (int i = 0; i < count; i++)
-            {
-                for (int n = 0; n < grid.NeighborCounts[i]; n++)
+                float cellSize = radius * 2f;
+                grid.ScheduleNeighbors(positions, radii, pointWorm, scale, count, cellSize, 0f,
+                    grid.ScheduleBuild(positions, radii, pointWorm, active, count, cellSize, default)).Complete();
+
+                Assert.AreEqual(count, grid.EntryCount);
+
+                HashSet<long> expected = new();
+                for (int i = 0; i < count; i++)
                 {
-                    int j = grid.Neighbors[i * SpatialHashGrid.NeighborsPerPoint + n];
-                    Assert.IsTrue(found.Add((long)i * count + j), $"Neighbor {j} listed twice for point {i}.");
+                    for (int j = 0; j < count; j++)
+                    {
+                        if (i != j && math.distancesq(positions[i], positions[j]) < 4f * radius * radius)
+                            expected.Add((long)i * count + j);
+                    }
                 }
-            }
 
-            Assert.Greater(expected.Count, 0);
-            CollectionAssert.AreEquivalent(expected, found);
+                HashSet<long> found = new();
+                for (int i = 0; i < count; i++)
+                {
+                    for (int n = 0; n < grid.NeighborCounts[i]; n++)
+                    {
+                        int j = grid.Neighbors[i * SpatialHashGrid.NeighborsPerPoint + n];
+                        Assert.IsTrue(found.Add((long)i * count + j), $"Neighbor {j} listed twice for point {i}.");
+                    }
+                }
+
+                Assert.Greater(expected.Count, 0);
+                CollectionAssert.AreEquivalent(expected, found);
             }
             finally
             {
@@ -97,7 +98,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
                 simulation.Spawn(Vector3.zero, 0f, 1);
                 simulation.Grid.ScheduleNeighbors(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointScale,
                     simulation.PointCount, settings.gridCellSize, settings.PairMargin,
-                    simulation.Grid.ScheduleBuild(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
+                    simulation.Grid.ScheduleBuild(simulation.Points, simulation.Radii, simulation.PointWorm,
+                        simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
 
                 for (int i = 0; i < simulation.PointCount; i++)
                 {
@@ -141,7 +143,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
                 {
                     for (int b = 8; b < 16; b++)
                     {
-                        float gap = Vector3.Distance(simulation.Positions[a], simulation.Positions[b]) - simulation.Radii[a] - simulation.Radii[b];
+                        float gap = Vector3.Distance(simulation.Positions[a], simulation.Positions[b])
+                            - simulation.Radii[a] - simulation.Radii[b];
                         closest = Mathf.Min(closest, gap);
                     }
                 }

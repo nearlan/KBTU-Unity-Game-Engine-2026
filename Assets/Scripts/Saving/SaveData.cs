@@ -33,6 +33,8 @@ namespace RUSH.Saving
         public float stamina;
         public bool exhausted;
         public bool crouching;
+        public float boostMultiplier;
+        public float boostRemaining;
         public List<ItemData> backpack = new();
         public List<ItemData> hands = new();
         public int activeItem = -1;

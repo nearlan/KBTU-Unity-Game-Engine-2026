@@ -8,15 +8,14 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using static RUSH.Editor.SyntyUi;
 
 namespace RUSH.Editor
 {
     public static class MainMenuSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/MainMenu.unity";
-        private const string HudSprites = HudPrefab.SyntyRoot + "Sprites/HUD/SPR_HUD_Apocalypse_";
         private const string FxSprites = HudPrefab.SyntyRoot + "Sprites/FX/SPR_FX_Apocalypse_";
-        private const string Fonts = HudPrefab.SyntyRoot + "Fonts/SairaCondensed/Font_Apocalypse_";
 
         private static readonly Color BackgroundBaseColor = new(0.05f, 0.065f, 0.07f, 1f);
         private static readonly Color MistTintColor = new(0.24f, 0.34f, 0.36f, 0.36f);
@@ -80,7 +79,8 @@ namespace RUSH.Editor
 
         private static void BuildCanvas(AmbientAudio ambience)
         {
-            GameObject canvasObj = new("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            GameObject canvasObj = new("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
             Canvas canvas = canvasObj.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 0;
@@ -118,14 +118,16 @@ namespace RUSH.Editor
             buttonsLayout.childForceExpandWidth = true;
             buttonsLayout.childForceExpandHeight = false;
 
-            (Button continueBtn, TMP_Text continueHint) = CreateMenuButton("ContinueButton", "ПРОДОЛЖИТЬ", buttonsRoot, false, "Нет сохранений");
+            (Button continueBtn, TMP_Text continueHint) = CreateMenuButton("ContinueButton", "ПРОДОЛЖИТЬ", buttonsRoot,
+                false, "Нет сохранений");
             (Button newGameBtn, _) = CreateMenuButton("NewGameButton", "НОВАЯ ИГРА", buttonsRoot, true);
             (Button settingsBtn, _) = CreateMenuButton("SettingsButton", "НАСТРОЙКИ", buttonsRoot, false);
             (Button quitBtn, _) = CreateMenuButton("QuitButton", "ВЫХОД", buttonsRoot, false);
 
             MenuSettingsPanel settingsPanel = BuildSettingsPanel(root);
 
-            TMP_Text version = CreateText("VersionLabel", root, "RUSH · v0.1", "Body", 22f, MutedTextColor, TextAlignmentOptions.BottomRight);
+            TMP_Text version = CreateText("VersionLabel", root, "RUSH · v0.1", "Body", 22f, MutedTextColor,
+                TextAlignmentOptions.BottomRight);
             version.rectTransform.anchorMin = version.rectTransform.anchorMax = new Vector2(1f, 0f);
             version.rectTransform.pivot = new Vector2(1f, 0f);
             version.rectTransform.anchoredPosition = new Vector2(-48f, 34f);
@@ -170,7 +172,8 @@ namespace RUSH.Editor
             vignette.raycastTarget = false;
         }
 
-        private static (Button button, TMP_Text hint) CreateMenuButton(string name, string label, Transform parent, bool isPrimary, string hintText = null)
+        private static (Button button, TMP_Text hint) CreateMenuButton(string name, string label, Transform parent,
+            bool isPrimary, string hintText = null)
         {
             Image bg = CreateImage(name, parent, LoadHudSprite("Box_Medium_02"), isPrimary ? PrimaryButtonColor : ButtonColor, 2.2f);
             bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 68f;
@@ -197,7 +200,8 @@ namespace RUSH.Editor
             colors.fadeDuration = 0.1f;
             button.colors = colors;
 
-            TMP_Text text = CreateText("Label", bg.transform, label, "Bold", 30f, isPrimary ? AccentColor : TextColor, TextAlignmentOptions.MidlineLeft);
+            TMP_Text text = CreateText("Label", bg.transform, label, "Bold", 30f, isPrimary ? AccentColor : TextColor,
+                TextAlignmentOptions.MidlineLeft);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = new Vector2(28f, 0f);
@@ -249,13 +253,15 @@ namespace RUSH.Editor
 
             Slider volumeSlider = CreateSlider("VolumeSlider", panel.transform, new Vector2(pad, -168f), new Vector2(contentWidth, 32f));
 
-            TMP_Text fsLabel = CreateText("FullscreenLabel", panel.transform, "ПОЛНЫЙ ЭКРАН", "Bold", 26f, TextColor, TextAlignmentOptions.Left);
+            TMP_Text fsLabel = CreateText("FullscreenLabel", panel.transform, "ПОЛНЫЙ ЭКРАН", "Bold", 26f, TextColor,
+                TextAlignmentOptions.Left);
             Place(fsLabel.rectTransform, new Vector2(pad, -234f), new Vector2(280f, 40f));
 
             TMP_Text fsValue = CreateText("FullscreenValue", panel.transform, "Вкл", "Bold", 24f, AccentColor, TextAlignmentOptions.Right);
             Place(fsValue.rectTransform, new Vector2(pad + contentWidth - 150f, -234f), new Vector2(90f, 40f));
 
-            Toggle fsToggle = CreateToggle("FullscreenToggle", panel.transform, new Vector2(pad + contentWidth - 42f, -234f), new Vector2(40f, 40f));
+            Toggle fsToggle = CreateToggle("FullscreenToggle", panel.transform, new Vector2(pad + contentWidth - 42f, -234f),
+                new Vector2(40f, 40f));
 
             Image closeBg = CreateImage("CloseButton", panel.transform, LoadHudSprite("Box_Medium_02"), ButtonColor, 2.2f);
             Place(closeBg.rectTransform, new Vector2(pad, -314f), new Vector2(contentWidth, 58f));
@@ -334,69 +340,6 @@ namespace RUSH.Editor
             return toggle;
         }
 
-        private static RectTransform CreateRect(string name, Transform parent)
-        {
-            GameObject go = new(name, typeof(RectTransform));
-            go.layer = parent.gameObject.layer;
-            RectTransform rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            return rect;
-        }
-
-        private static Image CreateImage(string name, Transform parent, Sprite sprite, Color color, float pixelsPerUnitMultiplier = 1f)
-        {
-            RectTransform rect = CreateRect(name, parent);
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.sprite = sprite;
-            image.color = color;
-            image.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            image.pixelsPerUnitMultiplier = pixelsPerUnitMultiplier;
-            return image;
-        }
-
-        private static TMP_Text CreateText(string name, Transform parent, string text, string font, float size, Color color, TextAlignmentOptions alignment)
-        {
-            RectTransform rect = CreateRect(name, parent);
-            TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Fonts + font + ".asset");
-            label.text = text;
-            label.fontSize = size;
-            label.color = color;
-            label.alignment = alignment;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        private static void Place(RectTransform rect, Vector2 topLeft, Vector2 size)
-        {
-            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = topLeft;
-            rect.sizeDelta = size;
-        }
-
-        private static void Stretch(RectTransform rect, float padding = 0f)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = new Vector2(padding, padding);
-            rect.offsetMax = new Vector2(-padding, -padding);
-        }
-
-        private static Sprite LoadHudSprite(string name) => LoadSpriteAtPath(HudSprites + name + ".png");
         private static Sprite LoadFxSprite(string name) => LoadSpriteAtPath(FxSprites + name + ".png");
-
-        private static Sprite LoadSpriteAtPath(string path)
-        {
-            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
-            {
-                if (asset is Sprite sprite)
-                    return sprite;
-            }
-
-            throw new System.IO.FileNotFoundException("Sprite not found at " + path);
-        }
     }
 }

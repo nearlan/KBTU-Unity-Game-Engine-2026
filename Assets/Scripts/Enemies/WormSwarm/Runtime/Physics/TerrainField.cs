@@ -24,8 +24,10 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             float[,] source = data.GetHeights(0, 0, resolution, resolution);
             NativeArray<float> heights = new(resolution * resolution, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             for (int z = 0; z < resolution; z++)
-            for (int x = 0; x < resolution; x++)
-                heights[z * resolution + x] = source[z, x] * size.y;
+            {
+                for (int x = 0; x < resolution; x++)
+                    heights[z * resolution + x] = source[z, x] * size.y;
+            }
 
             return new TerrainField
             {

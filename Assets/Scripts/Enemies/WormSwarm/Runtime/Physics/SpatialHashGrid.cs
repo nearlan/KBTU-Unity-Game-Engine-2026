@@ -122,18 +122,30 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
 
         public void Dispose()
         {
-            if (bucketStart.IsCreated) bucketStart.Dispose();
-            if (cursor.IsCreated) cursor.Dispose();
-            if (entries.IsCreated) entries.Dispose();
-            if (pointBucket.IsCreated) pointBucket.Dispose();
-            if (pointCell.IsCreated) pointCell.Dispose();
-            if (sortedPoints.IsCreated) sortedPoints.Dispose();
-            if (sortedCells.IsCreated) sortedCells.Dispose();
-            if (sortedWorms.IsCreated) sortedWorms.Dispose();
-            if (neighbors.IsCreated) neighbors.Dispose();
-            if (neighborCounts.IsCreated) neighborCounts.Dispose();
-            if (checks.IsCreated) checks.Dispose();
-            if (overflow.IsCreated) overflow.Dispose();
+            if (bucketStart.IsCreated)
+                bucketStart.Dispose();
+            if (cursor.IsCreated)
+                cursor.Dispose();
+            if (entries.IsCreated)
+                entries.Dispose();
+            if (pointBucket.IsCreated)
+                pointBucket.Dispose();
+            if (pointCell.IsCreated)
+                pointCell.Dispose();
+            if (sortedPoints.IsCreated)
+                sortedPoints.Dispose();
+            if (sortedCells.IsCreated)
+                sortedCells.Dispose();
+            if (sortedWorms.IsCreated)
+                sortedWorms.Dispose();
+            if (neighbors.IsCreated)
+                neighbors.Dispose();
+            if (neighborCounts.IsCreated)
+                neighborCounts.Dispose();
+            if (checks.IsCreated)
+                checks.Dispose();
+            if (overflow.IsCreated)
+                overflow.Dispose();
         }
 
         [BurstCompile]
@@ -221,55 +233,64 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
 
             public void Execute(int i)
             {
-                int count = 0;
+                NeighborCounts[i] = 0;
+                Checks[i] = 0;
+                Overflow[i] = 0;
+                if (Scale[i] <= 0f)
+                    return;
+
+                int3 cell = CellOf(Positions[i], InverseCellSize);
+                for (int x = -1; x <= 1; x++)
+                {
+                    for (int y = -1; y <= 1; y++)
+                    {
+                        for (int z = -1; z <= 1; z++)
+                            CollectFromCell(i, cell + new int3(x, y, z));
+                    }
+                }
+            }
+
+            private void CollectFromCell(int i, int3 cell)
+            {
+                float3 position = Positions[i];
+                float radius = Radii[i] + Margin;
+                int worm = PointWorm[i];
+                int baseIndex = i * NeighborsPerPoint;
+                int count = NeighborCounts[i];
                 int tested = 0;
                 int dropped = 0;
 
-                if (Scale[i] > 0f)
+                int bucket = Hash(cell, Mask);
+                int end = BucketStart[bucket + 1];
+                for (int e = BucketStart[bucket]; e < end; e++)
                 {
-                    float3 position = Positions[i];
-                    float radius = Radii[i] + Margin;
-                    int worm = PointWorm[i];
-                    int3 cell = CellOf(position, InverseCellSize);
-                    int baseIndex = i * NeighborsPerPoint;
+                    if (math.any(SortedCells[e] != cell))
+                        continue;
 
-                    for (int x = -1; x <= 1; x++)
-                    for (int y = -1; y <= 1; y++)
-                    for (int z = -1; z <= 1; z++)
+                    int j = Entries[e];
+                    bool sameBody = SortedWorms[e] == worm && math.abs(j - i) <= ExcludedNeighbors;
+                    if (j == i || sameBody)
+                        continue;
+
+                    tested++;
+                    float4 other = SortedPoints[e];
+                    float reach = radius + other.w;
+                    if (math.lengthsq(other.xyz - position) >= reach * reach)
+                        continue;
+
+                    if (count == NeighborsPerPoint)
                     {
-                        int3 visit = cell + new int3(x, y, z);
-                        int bucket = Hash(visit, Mask);
-                        int end = BucketStart[bucket + 1];
-                        for (int e = BucketStart[bucket]; e < end; e++)
-                        {
-                            if (math.any(SortedCells[e] != visit))
-                                continue;
-
-                            int j = Entries[e];
-                            if (j == i || SortedWorms[e] == worm && math.abs(j - i) <= ExcludedNeighbors)
-                                continue;
-
-                            tested++;
-                            float4 other = SortedPoints[e];
-                            float reach = radius + other.w;
-                            if (math.lengthsq(other.xyz - position) >= reach * reach)
-                                continue;
-
-                            if (count == NeighborsPerPoint)
-                            {
-                                dropped++;
-                                continue;
-                            }
-
-                            Neighbors[baseIndex + count] = j;
-                            count++;
-                        }
+                        dropped++;
+                        continue;
                     }
+
+                    Neighbors[baseIndex + count] = j;
+                    count++;
                 }
 
                 NeighborCounts[i] = count;
-                Checks[i] = tested;
-                Overflow[i] = dropped;
+                Checks[i] += tested;
+                Overflow[i] += dropped;
             }
         }
     }

@@ -41,7 +41,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
         internal int[] ChunkOffsets => chunkOffsets;
         internal float[] Values => values;
 
-        public void Initialize(Vector3 worldOrigin, float voxel, int chunk, Vector3Int counts, float limit, int[] offsets, float[] voxelValues, float seconds)
+        public void Initialize(Vector3 worldOrigin, float voxel, int chunk, Vector3Int counts, float limit, int[] offsets,
+            float[] voxelValues, float seconds)
         {
             origin = worldOrigin;
             voxelSize = voxel;

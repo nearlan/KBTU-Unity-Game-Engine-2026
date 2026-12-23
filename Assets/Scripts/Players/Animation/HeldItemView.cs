@@ -19,7 +19,7 @@ namespace RUSH.Players.Animation
             visual.gameObject.layer = gameObject.layer;
             visual.SetParent(transform, false);
             visual.localRotation = Quaternion.Euler(item.HeldRotation);
-            var model = new GameObject("Model").transform;
+            Transform model = new GameObject("Model").transform;
             model.SetParent(visual, false);
             model.localScale = item.HeldModel.transform.localScale;
             CopyMeshes(item.HeldModel.transform, model);
@@ -34,7 +34,7 @@ namespace RUSH.Players.Animation
             Bounds bounds = BoundsInSocket(meshes);
             Vector3 size = bounds.size;
             float largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            float scale = largest > maximumSize ? maximumSize / largest : 1f;
+            float scale = largest > maximumSize && item is not MeleeWeaponDefinition ? maximumSize / largest : 1f;
             Vector3 contact = new(bounds.center.x, bounds.min.y, bounds.center.z);
             visual.localScale = Vector3.one * scale;
             visual.localPosition = item.HeldOffset - contact * scale;

@@ -128,12 +128,14 @@ namespace RUSH.UI.Crafting
                 button.gameObject.SetActive(false);
                 Destroy(button.gameObject);
             }
+
             recipeButtons.Clear();
 
             foreach (CraftingRecipe recipe in table.Recipes)
             {
                 if (recipe == null || recipe.Result.IsEmpty)
                     continue;
+
                 int index = recipes.Count;
                 Button button = Instantiate(recipeTemplate, recipeList);
                 button.GetComponentInChildren<TMP_Text>(true).text = recipe.Result.Definition.DisplayName;
@@ -174,16 +176,18 @@ namespace RUSH.UI.Crafting
 
             var names = new StringBuilder();
             var counts = new StringBuilder();
-            foreach (var entry in selected.GetRequiredMaterials())
+            foreach (KeyValuePair<ItemDefinition, long> entry in selected.GetRequiredMaterials())
             {
                 if (names.Length > 0)
                 {
                     names.AppendLine();
                     counts.AppendLine();
                 }
+
                 names.Append(entry.Key.DisplayName);
                 counts.Append(inventory.CountCraftingMaterial(entry.Key)).Append(" / ").Append(entry.Value);
             }
+
             ingredientNames.text = names.ToString();
             ingredientCounts.text = counts.ToString();
             CraftingStatus status = selected.Check(inventory);

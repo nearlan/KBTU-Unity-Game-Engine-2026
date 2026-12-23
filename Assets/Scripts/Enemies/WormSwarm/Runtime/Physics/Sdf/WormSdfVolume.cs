@@ -88,7 +88,9 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
                         if (state == WormSdfData.FarChunk)
                             continue;
 
-                        Gizmos.color = state == WormSdfData.SolidChunk ? new Color(1f, 0.3f, 0.2f, 0.25f) : new Color(0.3f, 1f, 0.4f, 0.12f);
+                        Gizmos.color = state == WormSdfData.SolidChunk
+                            ? new Color(1f, 0.3f, 0.2f, 0.25f)
+                            : new Color(0.3f, 1f, 0.4f, 0.12f);
                         Bounds chunk = data.ChunkBounds(x, y, z);
                         Gizmos.DrawWireCube(chunk.center, chunk.size);
                     }

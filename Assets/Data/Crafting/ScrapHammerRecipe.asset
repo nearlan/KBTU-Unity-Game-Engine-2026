@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78dd9bfe204d52743958ec45e66930aa, type: 3}
+  m_Name: ScrapHammerRecipe
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Crafting.CraftingRecipe
+  result:
+    definition: {fileID: 11400000, guid: 40023a743db824c4bbd276dc0f8e1582, type: 2}
+    count: 1
+  ingredients:
+  - definition: {fileID: 11400000, guid: b163846eebc20c54d8d3a11d7a64092c, type: 2}
+    count: 3
+  - definition: {fileID: 11400000, guid: 9207712209b5916408a88af5d7d46902, type: 2}
+    count: 2
+  - definition: {fileID: 11400000, guid: b98403379ab4e9947b710c91feda4ac9, type: 2}
+    count: 1

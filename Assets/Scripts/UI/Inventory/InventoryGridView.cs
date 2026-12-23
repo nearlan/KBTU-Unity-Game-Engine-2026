@@ -79,7 +79,9 @@ namespace RUSH.UI.Inventory
         {
             InventoryItemView view;
             if (shownCount < views.Count)
+            {
                 view = views[shownCount];
+            }
             else
             {
                 view = Instantiate(itemTemplate, itemsRoot);

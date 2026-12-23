@@ -196,8 +196,10 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
                 {
                     if (!Shapes[s].Overlaps(min, max))
                         continue;
+
                     if (nearby.Length == nearby.Capacity)
                         return false;
+
                     nearby.Add(s);
                 }
 
