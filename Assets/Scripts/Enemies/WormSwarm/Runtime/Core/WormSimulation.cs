@@ -402,112 +402,129 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
 
         private void PrepareWormJobs(float deltaTime)
         {
-            WormSwarmSettings s = Settings;
+            bool lod = Settings.enableLod && HasLodReference;
             float bendRest = 2f * Mathf.Cos(MaxBendAngle * 0.5f * Mathf.Deg2Rad);
-            bool lod = s.enableLod && HasLodReference;
-            float nearSquared = s.lodNearDistance * s.lodNearDistance;
-            float farSquared = s.lodFarDistance * s.lodFarDistance;
-            int midInterval = Mathf.Max(1, s.lodMidInterval);
-            int farInterval = Mathf.Max(midInterval, s.lodFarInterval);
-            Vector3 reference = LodReference;
-            int near = 0;
-            int mid = 0;
-            int far = 0;
-            int updated = 0;
+            Stats.NearWorms = 0;
+            Stats.MidWorms = 0;
+            Stats.FarWorms = 0;
+            Stats.UpdatedWorms = 0;
             anyScaled = false;
             stepIndex++;
-
-            for (int g = 0; g < LodGroups; g++)
-                groupIntervals[g] = farInterval;
-
             if (lod)
-            {
-                for (int w = 0; w < WormCount; w++)
-                {
-                    ref WormData worm = ref Worms[w];
-                    if (!worm.Alive)
-                        continue;
-
-                    float distanceSquared = (Positions[worm.FirstPoint] - reference).sqrMagnitude;
-                    int interval = distanceSquared > farSquared ? farInterval : distanceSquared > nearSquared ? midInterval : 1;
-                    int group = LodGroup(worm.Group);
-                    groupIntervals[group] = Mathf.Min(groupIntervals[group], interval);
-                }
-            }
+                UpdateGroupIntervals();
 
             for (int w = 0; w < WormCount; w++)
             {
                 ref WormData worm = ref Worms[w];
+                AdvanceLeap(ref worm, deltaTime);
+
                 float scale = 0f;
                 float ratio = 1f;
-                if (worm.LeapWindup > 0f)
+                if (worm.Alive && AdvanceLod(ref worm, lod))
                 {
-                    worm.LeapWindup -= deltaTime;
-                    if (worm.LeapWindup <= 0f && worm.Alive)
-                        Release(ref worm);
-                }
-                else if (worm.LeapTimer > 0f)
-                {
-                    worm.LeapTimer -= deltaTime;
-                    worm.LeapElapsed += deltaTime;
-                }
-
-                if (worm.Alive)
-                {
-                    int group = LodGroup(worm.Group);
-                    int interval = lod ? groupIntervals[group] : 1;
-
-                    if (interval == 1)
-                        near++;
-                    else if (interval == farInterval)
-                        far++;
-                    else
-                        mid++;
-
-                    worm.LodInterval = interval;
-                    worm.LodPending++;
-                    if (worm.LodPending >= interval || (stepIndex + group) % interval == 0)
-                    {
-                        scale = worm.LodPending;
-                        float effective = deltaTime * scale;
-                        ratio = worm.LastDelta > 0f ? effective / worm.LastDelta : 1f;
-                        worm.LastDelta = effective;
-                        worm.LodScale = scale;
-                        worm.LodPending = 0;
-                        WormDirty[w] = 1;
-                        updated++;
-                        anyScaled |= scale > 1f;
-                    }
+                    scale = worm.LodScale;
+                    float effective = deltaTime * scale;
+                    ratio = worm.LastDelta > 0f ? effective / worm.LastDelta : 1f;
+                    worm.LastDelta = effective;
+                    WormDirty[w] = 1;
+                    Stats.UpdatedWorms++;
+                    anyScaled |= scale > 1f;
                 }
 
-                wormJobs[w] = new WormJobData
-                {
-                    FirstPoint = worm.FirstPoint,
-                    PointCount = worm.PointCount,
-                    SegmentLength = worm.SegmentLength,
-                    BendRestLength = worm.SegmentLength * bendRest,
-                    Speed = Mathf.Min(worm.Speed * worm.SpeedMultiplier, s.maxCrawlSpeed),
-                    WiggleFrequency = worm.WiggleFrequency,
-                    Phase = worm.Phase,
-                    UnstickTimer = worm.UnstickTimer,
-                    Scale = scale,
-                    VelocityRatio = ratio,
-                    Target = worm.Target,
-                    UnstickDirection = worm.UnstickDirection,
-                    Alive = worm.Alive ? (byte)1 : (byte)0,
-                    HasTarget = worm.HasTarget ? (byte)1 : (byte)0,
-                    Leaping = worm.LeapTimer > 0f ? (byte)1 : (byte)0,
-                    Launching = worm.LeapTimer > 0f && worm.LeapElapsed < LaunchWindow ? (byte)1 : (byte)0,
-                    Winding = worm.LeapWindup > 0f ? (byte)1 : (byte)0,
-                    Rear = worm.RearWeight
-                };
+                wormJobs[w] = BuildJobData(worm, bendRest, scale, ratio);
             }
-
-            Stats.NearWorms = near;
-            Stats.MidWorms = mid;
-            Stats.FarWorms = far;
-            Stats.UpdatedWorms = updated;
         }
+
+        private void UpdateGroupIntervals()
+        {
+            float nearSquared = Settings.lodNearDistance * Settings.lodNearDistance;
+            float farSquared = Settings.lodFarDistance * Settings.lodFarDistance;
+            for (int g = 0; g < LodGroups; g++)
+                groupIntervals[g] = FarInterval;
+
+            for (int w = 0; w < WormCount; w++)
+            {
+                ref WormData worm = ref Worms[w];
+                if (!worm.Alive)
+                    continue;
+
+                float distanceSquared = (Positions[worm.FirstPoint] - LodReference).sqrMagnitude;
+                int interval = 1;
+                if (distanceSquared > farSquared)
+                    interval = FarInterval;
+                else if (distanceSquared > nearSquared)
+                    interval = MidInterval;
+
+                int group = LodGroup(worm.Group);
+                groupIntervals[group] = Mathf.Min(groupIntervals[group], interval);
+            }
+        }
+
+        private void AdvanceLeap(ref WormData worm, float deltaTime)
+        {
+            if (worm.LeapWindup > 0f)
+            {
+                worm.LeapWindup -= deltaTime;
+                if (worm.LeapWindup <= 0f && worm.Alive)
+                    Release(ref worm);
+            }
+            else if (worm.LeapTimer > 0f)
+            {
+                worm.LeapTimer -= deltaTime;
+                worm.LeapElapsed += deltaTime;
+            }
+        }
+
+        private bool AdvanceLod(ref WormData worm, bool lod)
+        {
+            int group = LodGroup(worm.Group);
+            int interval = lod ? groupIntervals[group] : 1;
+            if (interval == 1)
+                Stats.NearWorms++;
+            else if (interval == FarInterval)
+                Stats.FarWorms++;
+            else
+                Stats.MidWorms++;
+
+            worm.LodInterval = interval;
+            worm.LodPending++;
+            if (worm.LodPending < interval && (stepIndex + group) % interval != 0)
+                return false;
+
+            worm.LodScale = worm.LodPending;
+            worm.LodPending = 0;
+            return true;
+        }
+
+        private WormJobData BuildJobData(in WormData worm, float bendRest, float scale, float velocityRatio)
+        {
+            return new WormJobData
+            {
+                FirstPoint = worm.FirstPoint,
+                PointCount = worm.PointCount,
+                SegmentLength = worm.SegmentLength,
+                BendRestLength = worm.SegmentLength * bendRest,
+                Speed = Mathf.Min(worm.Speed * worm.SpeedMultiplier, Settings.maxCrawlSpeed),
+                WiggleFrequency = worm.WiggleFrequency,
+                Phase = worm.Phase,
+                UnstickTimer = worm.UnstickTimer,
+                Scale = scale,
+                VelocityRatio = velocityRatio,
+                Target = worm.Target,
+                UnstickDirection = worm.UnstickDirection,
+                Alive = ToByte(worm.Alive),
+                HasTarget = ToByte(worm.HasTarget),
+                Leaping = ToByte(worm.LeapTimer > 0f),
+                Launching = ToByte(worm.LeapTimer > 0f && worm.LeapElapsed < LaunchWindow),
+                Winding = ToByte(worm.LeapWindup > 0f),
+                Rear = worm.RearWeight
+            };
+        }
+
+        private static byte ToByte(bool value) => value ? (byte)1 : (byte)0;
+
+        private int MidInterval => Mathf.Max(1, Settings.lodMidInterval);
+        private int FarInterval => Mathf.Max(MidInterval, Settings.lodFarInterval);
 
         private static int LodGroup(int group) => group < 0 ? 0 : group % LodGroups;
 
@@ -583,81 +600,14 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
                     handle = Grid.ScheduleSumCounters(totals, PointCount, handle);
                 }
 
-                for (int iteration = 0; iteration < Settings.solverIterations; iteration++)
-                {
-                    handle = new ConstraintJob
-                    {
-                        Worms = wormJobs,
-                        InverseMass = InverseMass,
-                        Positions = Points,
-                        BendingStiffness = constants.BendingStiffness
-                    }.ScheduleParallel(WormCount, WormBatch, handle);
-
-                    if (WormCollisionsEnabled)
-                    {
-                        handle = new CollisionGatherJob
-                        {
-                            Positions = Points,
-                            Radii = Radii,
-                            InverseMass = InverseMass,
-                            Scale = PointScale,
-                            Neighbors = Grid.Neighbors,
-                            NeighborCounts = Grid.NeighborCounts,
-                            Corrections = corrections,
-                            Grounded = Grounded,
-                            ContactNormals = Normals,
-                            WallNormals = WallNormals,
-                            Resolved = resolvedCounts,
-                            Stiffness = constants.CollisionStiffness,
-                            SupportY = constants.Climbing ? StepConstants.PileSupportNormalY : StepConstants.SupportNormalY
-                        }.ScheduleParallel(PointCount, PointBatch, handle);
-                    }
-
-                    handle = new ApplyCorrectionsJob
-                    {
-                        Positions = Points,
-                        Corrections = corrections,
-                        Radii = Radii,
-                        Scale = PointScale,
-                        Obstacles = obstacles,
-                        Grounded = Grounded,
-                        ContactNormals = Normals,
-                        WallNormals = WallNormals,
-                        ObstacleCount = ObstacleCount,
-                        UseCorrections = WormCollisionsEnabled
-                    }.ScheduleParallel(PointCount, PointBatch, handle);
-                }
-
-                if (anyScaled || longStep)
-                {
-                    for (int pass = 0; pass < ScaledConstraintPasses; pass++)
-                    {
-                        handle = new ConstraintJob
-                        {
-                            Worms = wormJobs,
-                            InverseMass = InverseMass,
-                            Positions = Points,
-                            BendingStiffness = constants.BendingStiffness,
-                            MinScale = longStep ? 0f : 1.5f
-                        }.ScheduleParallel(WormCount, WormBatch, handle);
-                    }
-                }
-
+                handle = ScheduleSolver(constants, handle);
                 if (scheduled != null)
                     handle = scheduled.Schedule(this, totals, handle);
 
                 handle.Complete();
             }
 
-            using (EnvironmentMarker.Auto())
-            {
-                if (scheduled != null)
-                    scheduled.ResolveFallback(this, totals);
-                else
-                    Environment?.Resolve(this, deltaTime);
-
-                SecondaryEnvironment?.Resolve(this, deltaTime);
-            }
+            ResolveEnvironment(scheduled, deltaTime);
 
             new FrictionJob
             {
@@ -673,6 +623,84 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
             }.ScheduleParallel(PointCount, PointBatch, default).Complete();
 
             time += deltaTime;
+        }
+
+        private JobHandle ScheduleSolver(StepConstants constants, JobHandle handle)
+        {
+            for (int iteration = 0; iteration < Settings.solverIterations; iteration++)
+            {
+                handle = new ConstraintJob
+                {
+                    Worms = wormJobs,
+                    InverseMass = InverseMass,
+                    Positions = Points,
+                    BendingStiffness = constants.BendingStiffness
+                }.ScheduleParallel(WormCount, WormBatch, handle);
+
+                if (WormCollisionsEnabled)
+                {
+                    handle = new CollisionGatherJob
+                    {
+                        Positions = Points,
+                        Radii = Radii,
+                        InverseMass = InverseMass,
+                        Scale = PointScale,
+                        Neighbors = Grid.Neighbors,
+                        NeighborCounts = Grid.NeighborCounts,
+                        Corrections = corrections,
+                        Grounded = Grounded,
+                        ContactNormals = Normals,
+                        WallNormals = WallNormals,
+                        Resolved = resolvedCounts,
+                        Stiffness = constants.CollisionStiffness,
+                        SupportY = constants.Climbing ? StepConstants.PileSupportNormalY : StepConstants.SupportNormalY
+                    }.ScheduleParallel(PointCount, PointBatch, handle);
+                }
+
+                handle = new ApplyCorrectionsJob
+                {
+                    Positions = Points,
+                    Corrections = corrections,
+                    Radii = Radii,
+                    Scale = PointScale,
+                    Obstacles = obstacles,
+                    Grounded = Grounded,
+                    ContactNormals = Normals,
+                    WallNormals = WallNormals,
+                    ObstacleCount = ObstacleCount,
+                    UseCorrections = WormCollisionsEnabled
+                }.ScheduleParallel(PointCount, PointBatch, handle);
+            }
+
+            if (anyScaled || longStep)
+            {
+                for (int pass = 0; pass < ScaledConstraintPasses; pass++)
+                {
+                    handle = new ConstraintJob
+                    {
+                        Worms = wormJobs,
+                        InverseMass = InverseMass,
+                        Positions = Points,
+                        BendingStiffness = constants.BendingStiffness,
+                        MinScale = longStep ? 0f : 1.5f
+                    }.ScheduleParallel(WormCount, WormBatch, handle);
+                }
+            }
+
+            return handle;
+        }
+
+        private void ResolveEnvironment(ScheduledCollisionSolver scheduled, float deltaTime)
+        {
+            using (EnvironmentMarker.Auto())
+            {
+                if (scheduled != null)
+                    scheduled.ResolveFallback(this, totals);
+                else
+                    Environment?.Resolve(this, deltaTime);
+
+                SecondaryEnvironment?.Resolve(this, deltaTime);
+            }
         }
 
         private static Vector3 RandomOffset(System.Random random, float radius)

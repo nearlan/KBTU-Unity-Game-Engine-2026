@@ -47,31 +47,40 @@ namespace RUSH.Level
             for (int i = 0; i < count; i++)
             {
                 bool nearSite = i < siteCount;
+                StageSupplies.MaterialDrop? required = i < guaranteed.Length ? guaranteed[i] : null;
+                Transform group = nearSite ? sites : forest;
                 bool success = false;
                 for (int attempt = 0; attempt < 160 && !success; attempt++)
-                {
-                    int site = random.Next(1, plan.Sites.Length);
-                    Vector2 point = nearSite ? AroundSite(random, site) : OutsideSites(i % 2 == 0);
-                    if (!nearSite && plan.SiteDistance(point) < 3)
-                        continue;
-
-                    if (!TryGround(point, random, out Vector3 ground, out Quaternion rotation))
-                        continue;
-
-                    StageSupplies.MaterialDrop entry = i < guaranteed.Length ? guaranteed[i] : Choose(nearSite);
-                    int amount = random.Next(1, Mathf.Clamp(entry.maxStack, 1, entry.item.MaxStack) + 1);
-                    ItemPickup pickup = ItemPickup.Spawn(new ItemStack(entry.item, amount),
-                        RestingPosition(entry.item.WorldPrefab, ground, rotation), rotation, Vector3.zero,
-                        nearSite ? sites : forest);
-                    pickup.GetComponent<Rigidbody>().isKinematic = true;
-                    placed.Add(point);
-                    scatter.Reserve(point, 0.55f);
-                    success = true;
-                }
+                    success = TryPlaceMaterial(nearSite, i % 2 == 0, required, group);
 
                 if (!success)
                     throw new InvalidOperationException($"No space for material {i + 1} (seed {seed}).");
             }
+        }
+
+        private bool TryPlaceMaterial(bool nearSite, bool roadside, StageSupplies.MaterialDrop? required, Transform group)
+        {
+            int site = random.Next(1, plan.Sites.Length);
+            Vector2 point = nearSite ? AroundSite(random, site) : OutsideSites(roadside);
+            if (!nearSite && plan.SiteDistance(point) < 3)
+                return false;
+
+            if (!TryGround(point, random, out Vector3 ground, out Quaternion rotation))
+                return false;
+
+            StageSupplies.MaterialDrop entry = required ?? Choose(nearSite);
+            int amount = random.Next(1, Mathf.Clamp(entry.maxStack, 1, entry.item.MaxStack) + 1);
+            ItemPickup pickup = ItemPickup.Spawn(new ItemStack(entry.item, amount),
+                RestingPosition(entry.item.WorldPrefab, ground, rotation), rotation, Vector3.zero, group);
+            pickup.GetComponent<Rigidbody>().isKinematic = true;
+            Occupy(point, 0.55f);
+            return true;
+        }
+
+        private void Occupy(Vector2 point, float radius)
+        {
+            placed.Add(point);
+            scatter.Reserve(point, radius);
         }
 
         private Transform Group(string name)
@@ -93,31 +102,32 @@ namespace RUSH.Level
                 int index = fuelRandom.Next(sites.Count);
                 int site = sites[index];
                 sites.RemoveAt(index);
-                Vector2 center = plan.Sites[site];
-                if (Vector2.Distance(center, plan.Sites[0]) + plan.Radii[site] < settings.minimumFuelDistance)
+                if (Vector2.Distance(plan.Sites[site], plan.Sites[0]) + plan.Radii[site] < settings.minimumFuelDistance)
                     continue;
 
-                for (int attempt = 0; attempt < 120; attempt++)
-                {
-                    Vector2 point = AroundSite(fuelRandom, site);
-                    if (Vector2.Distance(point, plan.Sites[0]) < settings.minimumFuelDistance ||
-                        !TryGround(point, fuelRandom, out Vector3 ground, out Quaternion rotation) ||
-                        !NavMesh.CalculatePath(scatter.Surface(center), ground, NavMesh.AllAreas, path) ||
-                        path.status != NavMeshPathStatus.PathComplete)
-                        continue;
-
-                    LargeItem can = Object.Instantiate(settings.fuel, RestingPosition(settings.fuel, ground, rotation),
-                        rotation, group);
-                    can.GetComponent<Rigidbody>().isKinematic = true;
-                    objective.AddFuel(can);
-                    placed.Add(point);
-                    scatter.Reserve(point, 0.9f);
-                    break;
-                }
+                bool success = false;
+                for (int attempt = 0; attempt < 120 && !success; attempt++)
+                    success = TryPlaceFuel(fuelRandom, site, group);
             }
 
             if (objective.Fuel.Count != settings.fuelCount)
                 throw new InvalidOperationException($"Not enough reachable fuel sites for seed {seed}. Check fuel distance.");
+        }
+
+        private bool TryPlaceFuel(Random fuelRandom, int site, Transform group)
+        {
+            Vector2 point = AroundSite(fuelRandom, site);
+            if (Vector2.Distance(point, plan.Sites[0]) < settings.minimumFuelDistance ||
+                !TryGround(point, fuelRandom, out Vector3 ground, out Quaternion rotation) ||
+                !NavMesh.CalculatePath(scatter.Surface(plan.Sites[site]), ground, NavMesh.AllAreas, path) ||
+                path.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            LargeItem can = Object.Instantiate(settings.fuel, RestingPosition(settings.fuel, ground, rotation), rotation, group);
+            can.GetComponent<Rigidbody>().isKinematic = true;
+            objective.AddFuel(can);
+            Occupy(point, 0.9f);
+            return true;
         }
 
         private static Vector3 RestingPosition(Component prefab, Vector3 ground, Quaternion rotation)

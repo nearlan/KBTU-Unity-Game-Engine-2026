@@ -76,12 +76,7 @@ namespace RUSH.Enemies.Common
                 Mathf.Sin(clock * 2.13f) * Mathf.Cos(clock * 0.78f)));
             flinch = Mathf.MoveTowards(flinch, catchPose, dt * (catchPose > flinch ? 16f : 3f));
 
-            float floor = 0;
-            if (Physics.Raycast(transform.position + Vector3.up * 0.32f, Vector3.down, out RaycastHit hit,
-                    0.58f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
-                !hit.transform.IsChildOf(transform) && hit.normal.y > 0.6f)
-                floor = Mathf.Clamp(hit.point.y - transform.position.y, -0.22f, 0.18f);
-            ground = Mathf.MoveTowards(ground, floor, dt * 2.2f);
+            ground = Mathf.MoveTowards(ground, FloorOffset(), dt * 2.2f);
             hips.localPosition = restHips + new Vector3(-0.031f * step,
                 ground - 0.04f - stride * (0.064f + 0.035f * weight * weight) - 0.027f * reach, 0);
             hips.localRotation = Quaternion.Euler(0, -5 * weight, -2 * step);
@@ -97,6 +92,19 @@ namespace RUSH.Enemies.Common
 
             left.Place(phase, cycleLength, stride, 0.44f, 0.125f, ground);
             right.Place(Mathf.Repeat(phase + 0.48f, 1f), cycleLength, stride, 0.38f, 0.046f, ground);
+        }
+
+        private float FloorOffset()
+        {
+            Vector3 position = transform.position;
+            if (!Physics.Raycast(position + Vector3.up * 0.32f, Vector3.down, out RaycastHit hit, 0.58f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return 0f;
+
+            if (hit.transform.IsChildOf(transform) || hit.normal.y <= 0.6f)
+                return 0f;
+
+            return Mathf.Clamp(hit.point.y - position.y, -0.22f, 0.18f);
         }
 
         private sealed class Leg

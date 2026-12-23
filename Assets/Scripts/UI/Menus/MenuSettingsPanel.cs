@@ -99,6 +99,10 @@ namespace RUSH.UI.Menus
             PlayerPrefs.Save();
         }
 
+        public static string FormatVolume(float volume) => $"{Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f)}%";
+
+        public static string FormatFullscreen(bool isFullscreen) => isFullscreen ? "Вкл" : "Выкл";
+
         private void SyncControlsFromCurrentState()
         {
             float volume = CurrentVolume;
@@ -120,7 +124,7 @@ namespace RUSH.UI.Menus
         private void HandleVolumeChanged(float value)
         {
             SetVolume(value);
-            UpdateVolumeLabel(Mathf.Clamp01(value));
+            UpdateVolumeLabel(value);
         }
 
         private void HandleFullscreenChanged(bool isFullscreen)
@@ -132,13 +136,13 @@ namespace RUSH.UI.Menus
         private void UpdateVolumeLabel(float volume)
         {
             if (volumeValueLabel != null)
-                volumeValueLabel.text = $"{Mathf.RoundToInt(volume * 100f)}%";
+                volumeValueLabel.text = FormatVolume(volume);
         }
 
         private void UpdateFullscreenLabel(bool isFullscreen)
         {
             if (fullscreenValueLabel != null)
-                fullscreenValueLabel.text = isFullscreen ? "Вкл" : "Выкл";
+                fullscreenValueLabel.text = FormatFullscreen(isFullscreen);
         }
     }
 }

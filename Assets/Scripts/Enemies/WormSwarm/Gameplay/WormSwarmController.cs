@@ -107,7 +107,8 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             Transform ignored = target != null ? target.root : null;
             environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored, transform);
             dynamicEnvironment = settings.dynamicObstacleMask != 0
-                ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored, transform) : null;
+                ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored, transform)
+                : null;
             Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
             {
                 Environment = CreateStaticEnvironment(),
@@ -330,54 +331,58 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             if (Simulation == null)
                 return;
 
-            var positions = Simulation.Positions;
-            WormData[] worms = Simulation.Worms;
-
-            for (int w = 0; w < Simulation.WormCount; w++)
+            foreach (WormData worm in Simulation.Worms)
             {
-                WormData worm = worms[w];
-                if (!worm.Alive)
-                    continue;
-
-                for (int k = 0; k < worm.PointCount; k++)
-                {
-                    int i = worm.FirstPoint + k;
-                    if (drawPoints)
-                    {
-                        Gizmos.color = Simulation.Grounded[i] != 0 ? Color.green : Color.yellow;
-                        Gizmos.DrawWireSphere(positions[i], Simulation.Radii[i]);
-                    }
-
-                    if (drawConstraints && k > 0)
-                    {
-                        Gizmos.color = Color.cyan;
-                        Gizmos.DrawLine(positions[i - 1], positions[i]);
-                    }
-                }
-
-                if (drawTargets && worm.HasTarget)
-                {
-                    Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.4f);
-                    Gizmos.DrawLine(positions[worm.FirstPoint], worm.Target);
-                }
+                if (worm.Alive)
+                    DrawWorm(worm);
             }
 
             if (drawNavigation && navigation != null)
-            {
-                for (int g = 0; g < navigation.GroupCount; g++)
-                {
-                    Gizmos.color = g == navigation.MainGroup ? Color.magenta : new Color(0.6f, 0.3f, 1f);
-                    Gizmos.DrawWireSphere(navigation.Centroid(g), 0.4f + Mathf.Sqrt(navigation.Members(g)) * 0.1f);
-                    for (int c = 1; c < navigation.CornerCount(g); c++)
-                        Gizmos.DrawLine(navigation.Corner(g, c - 1) + Vector3.up * 0.1f, navigation.Corner(g, c) + Vector3.up * 0.1f);
-                }
-            }
+                DrawNavigation();
 
             if (drawBounds && meshRenderer != null && meshRenderer.Mesh != null)
             {
                 Gizmos.color = new Color(1f, 0.5f, 0f, 0.6f);
                 Bounds bounds = meshRenderer.Mesh.bounds;
                 Gizmos.DrawWireCube(bounds.center, bounds.size);
+            }
+        }
+
+        private void DrawWorm(in WormData worm)
+        {
+            for (int k = 0; k < worm.PointCount; k++)
+            {
+                int i = worm.FirstPoint + k;
+                Vector3 position = Simulation.Positions[i];
+                if (drawPoints)
+                {
+                    Gizmos.color = Simulation.Grounded[i] != 0 ? Color.green : Color.yellow;
+                    Gizmos.DrawWireSphere(position, Simulation.Radii[i]);
+                }
+
+                if (drawConstraints && k > 0)
+                {
+                    Gizmos.color = Color.cyan;
+                    Gizmos.DrawLine(Simulation.Positions[i - 1], position);
+                }
+            }
+
+            if (drawTargets && worm.HasTarget)
+            {
+                Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.4f);
+                Gizmos.DrawLine(Simulation.Positions[worm.FirstPoint], worm.Target);
+            }
+        }
+
+        private void DrawNavigation()
+        {
+            Vector3 lift = Vector3.up * 0.1f;
+            for (int g = 0; g < navigation.GroupCount; g++)
+            {
+                Gizmos.color = g == navigation.MainGroup ? Color.magenta : new Color(0.6f, 0.3f, 1f);
+                Gizmos.DrawWireSphere(navigation.Centroid(g), 0.4f + Mathf.Sqrt(navigation.Members(g)) * 0.1f);
+                for (int c = 1; c < navigation.CornerCount(g); c++)
+                    Gizmos.DrawLine(navigation.Corner(g, c - 1) + lift, navigation.Corner(g, c) + lift);
             }
         }
     }

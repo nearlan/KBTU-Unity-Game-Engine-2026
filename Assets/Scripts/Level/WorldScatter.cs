@@ -15,6 +15,8 @@ namespace RUSH.Level
         private readonly Dictionary<Vector2Int, List<(Vector2 center, float radius)>> occupied = new();
         public readonly ForestBatches Batches;
 
+        private const float CellSize = 6;
+
         public WorldScatter(WorldProfile settings, WorldLayout plan, Terrain ground, Transform parent,
             Vector3 center, Bounds[] keepClear)
         {
@@ -53,20 +55,29 @@ namespace RUSH.Level
                     return true;
             }
 
-            Vector2Int cell = Vector2Int.FloorToInt(p / 6);
+            Vector2Int cell = Vector2Int.FloorToInt(p / CellSize);
             for (int x = -1; x <= 1; x++)
             {
                 for (int z = -1; z <= 1; z++)
                 {
-                    if (occupied.TryGetValue(cell + new Vector2Int(x, z), out List<(Vector2 center, float radius)> entries))
-                    {
-                        foreach (var other in entries)
-                        {
-                            if ((p - other.center).sqrMagnitude < (radius + other.radius) * (radius + other.radius))
-                                return true;
-                        }
-                    }
+                    if (Occupied(cell + new Vector2Int(x, z), p, radius))
+                        return true;
                 }
+            }
+
+            return false;
+        }
+
+        private bool Occupied(Vector2Int cell, Vector2 p, float radius)
+        {
+            if (!occupied.TryGetValue(cell, out List<(Vector2 center, float radius)> entries))
+                return false;
+
+            foreach ((Vector2 center, float otherRadius) in entries)
+            {
+                float reach = radius + otherRadius;
+                if ((p - center).sqrMagnitude < reach * reach)
+                    return true;
             }
 
             return false;
@@ -74,7 +85,7 @@ namespace RUSH.Level
 
         public void Reserve(Vector2 p, float radius)
         {
-            Vector2Int cell = Vector2Int.FloorToInt(p / 6);
+            Vector2Int cell = Vector2Int.FloorToInt(p / CellSize);
             if (!occupied.TryGetValue(cell, out List<(Vector2 center, float radius)> entries))
                 occupied.Add(cell, entries = new());
             entries.Add((p, radius));
@@ -101,25 +112,39 @@ namespace RUSH.Level
                 if (Roll(rng) > 0.04f + density * 0.96f || !Free(p, 1.5f, 1) || Slope(p) > 38)
                     continue;
 
-                float mix = layout.Noise(p, 0.012f, 17) + Roll(rng) * 0.24f;
-                GameObject model = mix < 0.57f ? profile.pine : mix < 0.68f ? profile.birch : profile.oak;
-                bool dead = layout.Noise(p, 0.019f, 46) < 0.29f;
-                if (dead || Roll(rng) < 0.045f)
-                    model = profile.stump;
+                GameObject model = ChooseTree(rng, p);
                 bool stump = model == profile.stump;
                 float scale = stump ? 0.6f + Roll(rng) * 0.55f : 1.55f + Roll(rng) * 1.45f;
                 Vector3 pos = Surface(p) - Vector3.up * 0.14f;
                 Batches.Add(model, pos, Quaternion.Euler(0, Roll(rng) * 360, 0), scale, false);
                 Reserve(p, stump ? 0.8f : 1.5f);
 
-                var trunk = new GameObject(model.name);
-                trunk.transform.SetParent(solids, false);
-                trunk.transform.position = pos;
-                var collider = trunk.AddComponent<CapsuleCollider>();
+                var collider = AddSolid<CapsuleCollider>(model.name, pos, Quaternion.identity);
                 collider.radius = stump ? 0.53f * scale : 0.135f * scale;
                 collider.height = stump ? 1.1f * scale : 3.5f * scale;
                 collider.center = Vector3.up * (collider.height * 0.5f - 0.28f);
             }
+        }
+
+        private GameObject ChooseTree(Random rng, Vector2 p)
+        {
+            float mix = layout.Noise(p, 0.012f, 17) + Roll(rng) * 0.24f;
+            bool dead = layout.Noise(p, 0.019f, 46) < 0.29f;
+            if (dead || Roll(rng) < 0.045f)
+                return profile.stump;
+
+            if (mix < 0.57f)
+                return profile.pine;
+
+            return mix < 0.68f ? profile.birch : profile.oak;
+        }
+
+        private T AddSolid<T>(string name, Vector3 position, Quaternion rotation) where T : Collider
+        {
+            var solid = new GameObject(name);
+            solid.transform.SetParent(solids, false);
+            solid.transform.SetPositionAndRotation(position, rotation);
+            return solid.AddComponent<T>();
         }
 
         public void Rocks(int seed)
@@ -135,10 +160,7 @@ namespace RUSH.Level
                 Quaternion rotation = Quaternion.Euler(0, Roll(rng) * 360, 0);
                 Batches.Add(profile.boulders, pos, rotation, scale, false);
                 Reserve(p, scale * 1.18f);
-                var rock = new GameObject("Boulders");
-                rock.transform.SetParent(solids, false);
-                rock.transform.SetPositionAndRotation(pos, rotation);
-                var box = rock.AddComponent<BoxCollider>();
+                var box = AddSolid<BoxCollider>("Boulders", pos, rotation);
                 box.size = new Vector3(1.4f, 1.24f, 1.76f) * scale;
                 box.center = Vector3.up * (0.6f * scale);
             }
@@ -147,27 +169,41 @@ namespace RUSH.Level
         public void Vegetation(int seed)
         {
             var rng = new Random(seed ^ 1831);
+            GroundCover(rng);
+            VillageGrass(rng);
+        }
+
+        private void GroundCover(Random rng)
+        {
             foreach (Vector2 p in Samples(rng, 1.6f))
             {
                 if (Roll(rng) >= profile.groundCover || !Free(p, 0.23f, 4) || Slope(p) > 32)
                     continue;
 
-                float density = layout.Forest(p);
-                float patch = layout.Noise(p, 0.084f, 77);
-                float choice = Roll(rng);
-                GameObject plant;
-                if (density > 0.45f && patch > 0.61f)
-                    plant = choice < 0.35f ? profile.bush : profile.fern;
-                else if (density > 0.6f && patch < 0.32f)
-                    plant = choice < 0.4f ? profile.mushrooms : profile.fern;
-                else
-                    plant = patch > 0.55f ? profile.tallGrass : profile.grass;
+                GameObject plant = ChoosePlant(rng, p);
                 float scale = (0.68f + Roll(rng) * 0.72f) * (plant == profile.mushrooms ? 0.4f : 1);
                 Vector3 normal = Normal(p);
                 Quaternion rotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0, Roll(rng) * 360, 0);
                 Batches.Add(plant, Surface(p) - Vector3.up * 0.035f, rotation, scale, true);
             }
+        }
 
+        private GameObject ChoosePlant(Random rng, Vector2 p)
+        {
+            float density = layout.Forest(p);
+            float patch = layout.Noise(p, 0.084f, 77);
+            float choice = Roll(rng);
+            if (density > 0.45f && patch > 0.61f)
+                return choice < 0.35f ? profile.bush : profile.fern;
+
+            if (density > 0.6f && patch < 0.32f)
+                return choice < 0.4f ? profile.mushrooms : profile.fern;
+
+            return patch > 0.55f ? profile.tallGrass : profile.grass;
+        }
+
+        private void VillageGrass(Random rng)
+        {
             Vector2 village = layout.Sites[(int)WorldLayout.Site.Village];
             for (int i = 0; i < 1400 * profile.groundCover; i++)
             {

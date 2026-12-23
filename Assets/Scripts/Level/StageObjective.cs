@@ -117,39 +117,48 @@ namespace RUSH.Level
         private string Evaluate()
         {
             Collider target = hands && input && input.isActiveAndEnabled ? hands.InteractionTarget() : null;
-            bool atCar = target && target.gameObject == gameObject;
             LargeItem carried = hands ? hands.CarriedItem : null;
+            bool atCar = target && target.gameObject == gameObject;
             bool canRefuel = !Completed && atCar && carried && fuel.Contains(carried);
+            UpdateRefuel(canRefuel, carried);
+
+            if (atCar)
+                return CarHint(canRefuel);
+
+            return target && !carried ? TargetHint(target) : null;
+        }
+
+        private void UpdateRefuel(bool canRefuel, LargeItem carried)
+        {
             if (!canRefuel || !input.InteractHeld || input.DropPressed)
             {
                 HoldTime = 0;
-            }
-            else
-            {
-                HoldTime += Time.deltaTime;
-                if (HoldTime >= supplies.refuelSeconds && hands.TryConsumeCarried(carried))
-                {
-                    HoldTime = 0;
-                    fuel.Remove(carried);
-                    Completed = true;
-                    Debug.Log("Stage Clear");
-                }
+                return;
             }
 
-            if (atCar)
-            {
-                if (Completed)
-                    return "Машина заправлена";
+            HoldTime += Time.deltaTime;
+            if (HoldTime < supplies.refuelSeconds || !hands.TryConsumeCarried(carried))
+                return;
 
-                if (!canRefuel)
-                    return "Для машины нужна канистра бензина";
+            HoldTime = 0;
+            fuel.Remove(carried);
+            Completed = true;
+            Debug.Log("Stage Clear");
+        }
 
-                return HoldTime > 0 ? "Заправка · Удерживайте E" : holdHint;
-            }
+        private string CarHint(bool canRefuel)
+        {
+            if (Completed)
+                return "Машина заправлена";
 
-            if (!target || carried)
-                return null;
+            if (!canRefuel)
+                return "Для машины нужна канистра бензина";
 
+            return HoldTime > 0 ? "Заправка · Удерживайте E" : holdHint;
+        }
+
+        private string TargetHint(Collider target)
+        {
             if (target.GetComponentInParent<CraftingTable>() == Workbench)
                 return "[E] Верстак";
 
@@ -160,7 +169,8 @@ namespace RUSH.Level
             {
                 focus = target;
                 pickupHint = target.TryGetComponent(out ItemPickup pickup) && pickup.Definition
-                    ? $"[E] Подобрать · {pickup.Definition.DisplayName} ×{pickup.Count}" : null;
+                    ? $"[E] Подобрать · {pickup.Definition.DisplayName} ×{pickup.Count}"
+                    : null;
             }
 
             return pickupHint;

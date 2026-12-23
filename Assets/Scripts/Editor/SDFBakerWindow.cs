@@ -49,32 +49,54 @@ namespace RUSH.Editor
         private void OnGUI()
         {
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            EditorGUILayout.LabelField("Volumes in scene", EditorStyles.boldLabel);
+            DrawVolumes();
+            EditorGUILayout.Space();
+            DrawActions();
 
+            if (selected != null)
+                DrawSelected();
+
+            EditorGUILayout.Space();
+            DrawSceneViewOptions();
+
+            if (!string.IsNullOrEmpty(report))
+                EditorGUILayout.HelpBox(report, MessageType.None);
+
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawVolumes()
+        {
+            EditorGUILayout.LabelField("Volumes in scene", EditorStyles.boldLabel);
             if (volumes.Count == 0)
                 EditorGUILayout.HelpBox("No WormSdfVolume in the open scene.", MessageType.Info);
 
             foreach (WormSdfVolume volume in volumes)
             {
-                if (volume == null)
-                    continue;
-
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    bool isSelected = volume == selected;
-                    if (GUILayout.Toggle(isSelected, volume.name, "Button") && !isSelected)
-                    {
-                        selected = volume;
-                        Selection.activeObject = volume;
-                        SceneView.RepaintAll();
-                    }
-
-                    GUILayout.Label(volume.Data != null ? $"{volume.Data.StoredChunks}/{volume.Data.TotalChunks} chunks"
-                        : "not baked", GUILayout.Width(130f));
-                }
+                if (volume != null)
+                    DrawVolume(volume);
             }
+        }
 
-            EditorGUILayout.Space();
+        private void DrawVolume(WormSdfVolume volume)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                bool isSelected = volume == selected;
+                if (GUILayout.Toggle(isSelected, volume.name, "Button") && !isSelected)
+                {
+                    selected = volume;
+                    Selection.activeObject = volume;
+                    SceneView.RepaintAll();
+                }
+
+                string status = volume.Data != null ? $"{volume.Data.StoredChunks}/{volume.Data.TotalChunks} chunks" : "not baked";
+                GUILayout.Label(status, GUILayout.Width(130f));
+            }
+        }
+
+        private void DrawActions()
+        {
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("Create Volume From Static Geometry"))
@@ -83,17 +105,13 @@ namespace RUSH.Editor
                 using (new EditorGUI.DisabledScope(volumes.Count == 0))
                 {
                     if (GUILayout.Button("Bake All"))
-                    {
-                        foreach (WormSdfVolume volume in volumes)
-                            Bake(volume);
-                    }
+                        volumes.ForEach(Bake);
                 }
             }
+        }
 
-            if (selected != null)
-                DrawSelected();
-
-            EditorGUILayout.Space();
+        private void DrawSceneViewOptions()
+        {
             EditorGUILayout.LabelField("Scene view", EditorStyles.boldLabel);
             showSlice = EditorGUILayout.Toggle("Show slice", showSlice);
             sliceHeight = EditorGUILayout.FloatField("Slice height", sliceHeight);
@@ -101,11 +119,6 @@ namespace RUSH.Editor
             maxSlicePoints = EditorGUILayout.IntSlider("Max slice points", maxSlicePoints, 1000, 100000);
             if (GUI.changed)
                 SceneView.RepaintAll();
-
-            if (!string.IsNullOrEmpty(report))
-                EditorGUILayout.HelpBox(report, MessageType.None);
-
-            EditorGUILayout.EndScrollView();
         }
 
         private void DrawSelected()
@@ -255,10 +268,7 @@ namespace RUSH.Editor
                 return "Volume has no loadable data.";
 
             Physics.SyncTransforms();
-            GameObject probeObject = new("WormSdfValidateProbe") { hideFlags = HideFlags.HideAndDontSave, layer = 2 };
-            probeObject.transform.position = new Vector3(0f, -20000f, 0f);
-            SphereCollider probe = probeObject.AddComponent<SphereCollider>();
-            probe.isTrigger = true;
+            SphereCollider probe = SdfBaker.CreateProbe();
             Collider[] buffer = new Collider[64];
             List<Collider> colliders = new();
             System.Random random = new(ValidationSeed);
@@ -275,16 +285,9 @@ namespace RUSH.Editor
             {
                 for (int attempt = 0; attempt < ValidationSamples * 20 && tested < ValidationSamples; attempt++)
                 {
-                    Vector3 point = bounds.min + Vector3.Scale(bounds.size,
-                        new Vector3((float)random.NextDouble(), (float)random.NextDouble(), (float)random.NextDouble()));
+                    Vector3 point = RandomPoint(bounds, random);
                     int count = Physics.OverlapSphereNonAlloc(point, data.MaxDistance, buffer, volume.Mask, QueryTriggerInteraction.Ignore);
-                    colliders.Clear();
-                    for (int i = 0; i < count; i++)
-                    {
-                        if (SdfBaker.IsBakeable(buffer[i], volume.StaticOnly))
-                            colliders.Add(buffer[i]);
-                    }
-
+                    SdfBaker.CollectBakeable(buffer, count, volume.StaticOnly, colliders);
                     if (colliders.Count == 0)
                         continue;
 
@@ -301,11 +304,7 @@ namespace RUSH.Editor
                     if (truth <= data.VoxelSize || gradient.sqrMagnitude < 1e-6f)
                         continue;
 
-                    const float delta = 0.01f;
-                    Vector3 numeric = new(
-                        SdfBaker.SignedDistance(point + Vector3.right * delta, colliders, probe, data.MaxDistance) - truth,
-                        SdfBaker.SignedDistance(point + Vector3.up * delta, colliders, probe, data.MaxDistance) - truth,
-                        SdfBaker.SignedDistance(point + Vector3.forward * delta, colliders, probe, data.MaxDistance) - truth);
+                    Vector3 numeric = NumericGradient(point, truth, colliders, probe, data.MaxDistance);
                     if (numeric.sqrMagnitude < 1e-8f)
                         continue;
 
@@ -317,7 +316,7 @@ namespace RUSH.Editor
             }
             finally
             {
-                Object.DestroyImmediate(probeObject);
+                Object.DestroyImmediate(probe.gameObject);
             }
 
             if (tested == 0)
@@ -327,13 +326,34 @@ namespace RUSH.Editor
                    $"normal angle mean {(normalTested > 0 ? angleSum / normalTested : 0):0.0}°, max {angleMax:0.0}° over {normalTested} points.";
         }
 
+        private static Vector3 RandomPoint(Bounds bounds, System.Random random)
+        {
+            Vector3 fraction = new((float)random.NextDouble(), (float)random.NextDouble(), (float)random.NextDouble());
+            return bounds.min + Vector3.Scale(bounds.size, fraction);
+        }
+
+        private static Vector3 NumericGradient(Vector3 point, float distance, List<Collider> colliders, SphereCollider probe,
+            float maxDistance)
+        {
+            const float delta = 0.01f;
+            Vector3 gradient = Vector3.zero;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                Vector3 offset = Vector3.zero;
+                offset[axis] = delta;
+                gradient[axis] = SdfBaker.SignedDistance(point + offset, colliders, probe, maxDistance) - distance;
+            }
+
+            return gradient;
+        }
+
         private static string VolumeFolder(WormSdfVolume volume)
         {
             string scenePath = volume.gameObject.scene.path;
             string folder = string.IsNullOrEmpty(scenePath)
                 ? "Assets/Data/Enemies/WormSwarm"
                 : Path.Combine(Path.GetDirectoryName(scenePath) ?? "Assets",
-                Path.GetFileNameWithoutExtension(scenePath)).Replace('\\', '/');
+                    Path.GetFileNameWithoutExtension(scenePath)).Replace('\\', '/');
 
             if (!AssetDatabase.IsValidFolder(folder))
             {
@@ -363,24 +383,30 @@ namespace RUSH.Editor
                     Vector3 center = data.VoxelCenter(x, y, z);
 
                     if (showSlice && distance < data.MaxDistance)
-                    {
-                        Handles.color = distance < 0f
-                            ? new Color(1f, 0.2f, 0.2f, 0.8f)
-                            : Color.Lerp(new Color(1f, 0.9f, 0.2f, 0.9f), new Color(0.2f, 1f, 0.3f, 0.3f), distance / data.MaxDistance);
-                        Handles.DotHandleCap(0, center, Quaternion.identity, dotSize, EventType.Repaint);
-                    }
+                        DrawSlicePoint(center, distance / data.MaxDistance, dotSize);
 
                     if (showNormals && Mathf.Abs(distance) < data.VoxelSize)
-                    {
-                        data.Sample(center, out Vector3 gradient);
-                        if (gradient.sqrMagnitude > 1e-6f)
-                        {
-                            Handles.color = Color.cyan;
-                            Handles.DrawLine(center, center + gradient.normalized * data.VoxelSize * 2f);
-                        }
-                    }
+                        DrawNormal(data, center);
                 }
             }
+        }
+
+        private static void DrawSlicePoint(Vector3 center, float relativeDistance, float dotSize)
+        {
+            Handles.color = relativeDistance < 0f
+                ? new Color(1f, 0.2f, 0.2f, 0.8f)
+                : Color.Lerp(new Color(1f, 0.9f, 0.2f, 0.9f), new Color(0.2f, 1f, 0.3f, 0.3f), relativeDistance);
+            Handles.DotHandleCap(0, center, Quaternion.identity, dotSize, EventType.Repaint);
+        }
+
+        private static void DrawNormal(WormSdfData data, Vector3 center)
+        {
+            data.Sample(center, out Vector3 gradient);
+            if (gradient.sqrMagnitude <= 1e-6f)
+                return;
+
+            Handles.color = Color.cyan;
+            Handles.DrawLine(center, center + gradient.normalized * data.VoxelSize * 2f);
         }
     }
 }

@@ -84,36 +84,45 @@ namespace RUSH.Level
             Vector2 gradient = (end - start) / (length * length);
             Vector2 normal = Vector2.Perpendicular((end - start).normalized);
             int count = Mathf.CeilToInt((length + Radii[a] + Radii[b]) * 2);
-            int spread = Mathf.CeilToInt(17 / step);
             var trail = new List<Vector2> { from };
             for (int i = 0; i <= count; i++)
             {
                 float along = i * 0.5f - Radii[a];
-                Vector2 center = along < 0 ? start + axis * along :
-                    along > length ? end + axis * (along - length) : Vector2.Lerp(start, end, along / length);
+                Vector2 center = Vector2.Lerp(start, end, along / length);
+                if (along < 0)
+                    center = start + axis * along;
+                else if (along > length)
+                    center = end + axis * (along - length);
+
                 float bend = Smooth(0, 20, along) * Smooth(0, 20, length - along);
                 center += normal * ((Noise(center, 0.021f, 62) - 0.5f) * 24 * bend);
                 if (Vector2.Distance(trail[^1], center) >= 32 && Vector2.Distance(center, to) > 12)
                     trail.Add(center);
-                int cx = Index(center.x);
-                int cz = Index(center.y);
-                for (int z = Mathf.Max(0, cz - spread); z <= Mathf.Min(Resolution - 1, cz + spread); z++)
-                {
-                    for (int x = Mathf.Max(0, cx - spread); x <= Mathf.Min(Resolution - 1, cx + spread); x++)
-                    {
-                        float distance = Vector2.Distance(Point(x, z), center);
-                        if (distance >= roads[z, x])
-                            continue;
-
-                        roads[z, x] = distance;
-                        float t = Vector2.Dot(Point(x, z) - start, gradient);
-                        grades[z, x] = Mathf.Lerp(plateaus[a], plateaus[b], t);
-                    }
-                }
+                CarveRoad(center, start, gradient, plateaus[a], plateaus[b]);
             }
 
             trail.Add(to);
             Trails.Add(trail.ToArray());
+        }
+
+        private void CarveRoad(Vector2 center, Vector2 start, Vector2 gradient, float startHeight, float endHeight)
+        {
+            int spread = Mathf.CeilToInt(17 / step);
+            int centerX = Index(center.x);
+            int centerZ = Index(center.y);
+            for (int z = Mathf.Max(0, centerZ - spread); z <= Mathf.Min(Resolution - 1, centerZ + spread); z++)
+            {
+                for (int x = Mathf.Max(0, centerX - spread); x <= Mathf.Min(Resolution - 1, centerX + spread); x++)
+                {
+                    Vector2 point = Point(x, z);
+                    float distance = Vector2.Distance(point, center);
+                    if (distance >= roads[z, x])
+                        continue;
+
+                    roads[z, x] = distance;
+                    grades[z, x] = Mathf.Lerp(startHeight, endHeight, Vector2.Dot(point - start, gradient));
+                }
+            }
         }
 
         private int Index(float v) => Mathf.Clamp(Mathf.RoundToInt((v + Half) / step), 0, Resolution - 1);
@@ -135,6 +144,12 @@ namespace RUSH.Level
         }
 
         public void Sculpt(TerrainData data)
+        {
+            RaiseTerrain(data);
+            PaintTerrain(data);
+        }
+
+        private void RaiseTerrain(TerrainData data)
         {
             data.heightmapResolution = Resolution;
             data.size = new Vector3(profile.size, VerticalSize, profile.size);
@@ -160,6 +175,10 @@ namespace RUSH.Level
             }
 
             data.SetHeights(0, 0, heights);
+        }
+
+        private void PaintTerrain(TerrainData data)
+        {
             data.alphamapResolution = Resolution - 1;
             data.terrainLayers = new[] { profile.forest, profile.meadow, profile.earth, profile.stone };
             int n = data.alphamapResolution;

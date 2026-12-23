@@ -40,86 +40,109 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
         {
             using (ClusterMarker.Auto())
             {
-                WormData[] worms = simulation.Worms;
-                float linkSquared = linkDistance * linkDistance;
-                int previousCount = GroupCount;
+                int count = SeedFromPrevious();
+                count = AssignWorms(simulation, count, linkDistance * linkDistance);
+                GroupCount = RemoveEmptyGroups(simulation, count);
+                UpdateCentroids();
+            }
+        }
 
-                for (int g = 0; g < groups.Length; g++)
+        private int SeedFromPrevious()
+        {
+            int seeded = 0;
+            for (int g = 0; g < groups.Length; g++)
+            {
+                Group group = groups[g];
+                bool hasSeed = g < GroupCount && group.Count > 0;
+                if (hasSeed)
+                    seeded = g + 1;
+
+                group.Seed = hasSeed ? group.Centroid : Vector3.zero;
+                group.Sum = Vector3.zero;
+                group.Count = 0;
+            }
+
+            return seeded;
+        }
+
+        private int AssignWorms(WormSimulation simulation, int count, float linkSquared)
+        {
+            WormData[] worms = simulation.Worms;
+            for (int w = 0; w < simulation.WormCount; w++)
+            {
+                ref WormData worm = ref worms[w];
+                if (!worm.Alive)
+                    continue;
+
+                Vector3 head = simulation.Positions[worm.FirstPoint];
+                int nearest = NearestGroup(head, count, out float distanceSquared);
+                if ((nearest < 0 || distanceSquared > linkSquared) && count < groups.Length)
                 {
-                    groups[g].Seed = g < previousCount && groups[g].Count > 0 ? groups[g].Centroid : Vector3.zero;
-                    groups[g].HasSeed = g < previousCount && groups[g].Count > 0;
-                    groups[g].Sum = Vector3.zero;
-                    groups[g].Count = 0;
+                    nearest = count++;
+                    groups[nearest].Seed = head;
                 }
 
-                int count = 0;
-                for (int g = 0; g < previousCount; g++)
+                worm.Group = nearest;
+                groups[nearest].Sum += head;
+                groups[nearest].Count++;
+            }
+
+            return count;
+        }
+
+        private int NearestGroup(Vector3 head, int count, out float distanceSquared)
+        {
+            int nearest = -1;
+            distanceSquared = float.MaxValue;
+            for (int g = 0; g < count; g++)
+            {
+                Vector3 center = groups[g].Count > 0 ? groups[g].Sum / groups[g].Count : groups[g].Seed;
+                float distance = (center - head).sqrMagnitude;
+                if (distance >= distanceSquared)
+                    continue;
+
+                distanceSquared = distance;
+                nearest = g;
+            }
+
+            return nearest;
+        }
+
+        private int RemoveEmptyGroups(WormSimulation simulation, int count)
+        {
+            int kept = 0;
+            for (int g = 0; g < count; g++)
+            {
+                if (groups[g].Count == 0)
                 {
-                    if (groups[g].HasSeed)
-                        count = g + 1;
+                    remap[g] = -1;
+                    continue;
                 }
 
-                for (int w = 0; w < simulation.WormCount; w++)
-                {
-                    ref WormData worm = ref worms[w];
-                    if (!worm.Alive)
-                        continue;
+                remap[g] = kept;
+                if (kept != g)
+                    (groups[kept], groups[g]) = (groups[g], groups[kept]);
+                kept++;
+            }
 
-                    Vector3 head = simulation.Positions[worm.FirstPoint];
-                    int best = -1;
-                    float bestDistance = float.MaxValue;
-                    for (int g = 0; g < count; g++)
-                    {
-                        Vector3 center = groups[g].Count > 0 ? groups[g].Sum / groups[g].Count : groups[g].Seed;
-                        float distance = (center - head).sqrMagnitude;
-                        if (distance < bestDistance)
-                        {
-                            bestDistance = distance;
-                            best = g;
-                        }
-                    }
+            WormData[] worms = simulation.Worms;
+            for (int w = 0; w < simulation.WormCount; w++)
+            {
+                if (worms[w].Alive)
+                    worms[w].Group = remap[worms[w].Group];
+            }
 
-                    if ((best < 0 || bestDistance > linkSquared) && count < groups.Length)
-                    {
-                        best = count++;
-                        groups[best].Seed = head;
-                        groups[best].HasSeed = true;
-                    }
+            return kept;
+        }
 
-                    worm.Group = best;
-                    groups[best].Sum += head;
-                    groups[best].Count++;
-                }
-
-                int compact = 0;
-                for (int g = 0; g < count; g++)
-                {
-                    if (groups[g].Count == 0)
-                    {
-                        remap[g] = -1;
-                        continue;
-                    }
-
-                    remap[g] = compact;
-                    if (compact != g)
-                        (groups[compact], groups[g]) = (groups[g], groups[compact]);
-                    compact++;
-                }
-
-                for (int w = 0; w < simulation.WormCount; w++)
-                {
-                    if (worms[w].Alive)
-                        worms[w].Group = remap[worms[w].Group];
-                }
-
-                GroupCount = compact;
-                MainGroup = 0;
-                for (int g = 0; g < GroupCount; g++)
-                {
-                    groups[g].Centroid = groups[g].Sum / groups[g].Count;
-                    if (groups[g].Count > groups[MainGroup].Count)
-                        MainGroup = g;
-                }
+        private void UpdateCentroids()
+        {
+            MainGroup = 0;
+            for (int g = 0; g < GroupCount; g++)
+            {
+                groups[g].Centroid = groups[g].Sum / groups[g].Count;
+                if (groups[g].Count > groups[MainGroup].Count)
+                    MainGroup = g;
             }
         }
 
@@ -193,7 +216,6 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
             public Vector3 Centroid;
             public Vector3 Destination;
             public Vector3 Seed;
-            public bool HasSeed;
             public Vector3 Sum;
             public int Count;
         }

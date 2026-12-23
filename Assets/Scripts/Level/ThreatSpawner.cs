@@ -190,18 +190,7 @@ namespace RUSH.Level
             });
 
             for (int i = 0; i < result.Positions.Count; i++)
-            {
-                Vector3 position = result.Positions[i];
-                Quaternion facing = Quaternion.Euler(0, random.Next(360), 0);
-                GameObject instance = Object.Instantiate(settings.prefab, position, facing, parent);
-                instance.name = $"{kind} {i + 1}";
-                if (instance.TryGetComponent(out Monster monster))
-                    monsters.Add(monster);
-                if (instance.TryGetComponent(out WormSwarmController swarm))
-                    swarms.Add(swarm);
-                positions.Add(position);
-                occupied.Add(new ThreatKeepOut(position, settings.threatDistance));
-            }
+                Place(settings, result.Positions[i], $"{kind} {i + 1}");
 
             if (!result.HasShortage)
                 return;
@@ -210,6 +199,19 @@ namespace RUSH.Level
             foreach (KeyValuePair<string, int> entry in rejections)
                 details.Add($"{entry.Key} {entry.Value}");
             Skip(kind, details.Count == 0 ? result.SkipReason : $"{result.SkipReason}; {string.Join(", ", details)}");
+        }
+
+        private void Place(ThreatSettings settings, Vector3 position, string name)
+        {
+            Quaternion facing = Quaternion.Euler(0, random.Next(360), 0);
+            GameObject instance = Object.Instantiate(settings.prefab, position, facing, parent);
+            instance.name = name;
+            if (instance.TryGetComponent(out Monster monster))
+                monsters.Add(monster);
+            if (instance.TryGetComponent(out WormSwarmController swarm))
+                swarms.Add(swarm);
+            positions.Add(position);
+            occupied.Add(new ThreatKeepOut(position, settings.threatDistance));
         }
 
         private List<ThreatKeepOut> KeepOuts(ThreatSettings settings)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RUSH.Enemies.Threats;
 using RUSH.Items;
 using RUSH.Level;
 using UnityEditor;
@@ -44,6 +45,25 @@ namespace RUSH.Editor
         {
             var timer = System.Diagnostics.Stopwatch.StartNew();
             world.Generate(seed);
+            InspectThreats(world);
+            if (!world.ValidatePaths())
+                throw new InvalidOperationException($"Broken trail with seed {seed}");
+
+            TerrainData data = world.Ground.terrainData;
+            if (data.size.x != world.profile.size || data.size.z != world.profile.size || data.alphamapLayers != 4)
+                throw new InvalidOperationException("Unexpected terrain dimensions or layers.");
+
+            int hash = InspectTrails(world, out float steepest);
+            InspectSpawns(world);
+            if (world.profile.supplies)
+                hash = HashCode.Combine(hash, InspectSupplies(world));
+            Debug.Log($"Village seed {seed}, {world.InstanceCount} instances, {world.Trails.Count} trails, " +
+                      $"max waypoint slope {steepest:F1} degrees, {timer.ElapsedMilliseconds} ms");
+            return (world.InstanceCount, hash);
+        }
+
+        private static void InspectThreats(WorldGenerator world)
+        {
             WorldProfile profile = world.profile;
             foreach (ThreatSettings settings in new[] { profile.ram, profile.watcher, profile.weaver, profile.wormSwarm })
             {
@@ -51,42 +71,43 @@ namespace RUSH.Editor
                     throw new InvalidOperationException("Missing village threat prefab or spawn limit.");
             }
 
-            foreach (RUSH.Enemies.Threats.ThreatKind kind in Enum.GetValues(typeof(RUSH.Enemies.Threats.ThreatKind)))
+            foreach (ThreatKind kind in Enum.GetValues(typeof(ThreatKind)))
             {
                 if (world.Count(kind) != 0)
                     throw new InvalidOperationException($"Unexpected {kind} in Edit Mode.");
             }
+        }
 
-            if (!world.ValidatePaths())
-                throw new InvalidOperationException($"Broken trail with seed {seed}");
-
-            Terrain terrain = world.Ground;
-            TerrainData data = terrain.terrainData;
-            if (data.size.x != world.profile.size || data.size.z != world.profile.size || data.alphamapLayers != 4)
-                throw new InvalidOperationException("Unexpected terrain dimensions or layers.");
-
+        private static int InspectTrails(WorldGenerator world, out float steepest)
+        {
+            TerrainData data = world.Ground.terrainData;
+            Vector3 origin = world.Ground.transform.position;
             int hash = 0;
-            float steepest = 0;
+            steepest = 0;
             foreach (Vector3[] trail in world.Trails)
             {
-                foreach (Vector3 pos in trail)
+                foreach (Vector3 point in trail)
                 {
-                    hash = HashCode.Combine(hash, pos);
-                    Vector3 local = pos - terrain.transform.position;
+                    hash = HashCode.Combine(hash, point);
+                    Vector3 local = point - origin;
                     steepest = Mathf.Max(steepest, data.GetSteepness(local.x / data.size.x, local.z / data.size.z));
                 }
             }
 
             if (steepest >= world.player.slopeLimit)
-                throw new InvalidOperationException($"Trail waypoint too steep at seed {seed}.");
+                throw new InvalidOperationException($"Trail waypoint too steep at seed {world.ActiveSeed}.");
 
-            var markers = new List<Transform>(world.EnemySpawns) { world.PlayerSpawn };
-            foreach (Transform marker in markers)
+            return hash;
+        }
+
+        private static void InspectSpawns(WorldGenerator world)
+        {
+            float radius = world.player.radius;
+            foreach (Transform marker in new List<Transform>(world.EnemySpawns) { world.PlayerSpawn })
             {
                 Vector3 foot = marker.position;
-                float r = world.player.radius;
-                Collider[] overlaps = Physics.OverlapCapsule(foot + Vector3.up * (r + 0.08f),
-                    foot + Vector3.up * (world.player.height - r), r, ~0, QueryTriggerInteraction.Ignore);
+                Collider[] overlaps = Physics.OverlapCapsule(foot + Vector3.up * (radius + 0.08f),
+                    foot + Vector3.up * (world.player.height - radius), radius, ~0, QueryTriggerInteraction.Ignore);
                 foreach (Collider collider in overlaps)
                 {
                     if (!collider.transform.IsChildOf(world.player.transform))
@@ -96,12 +117,6 @@ namespace RUSH.Editor
                 if (!NavMesh.SamplePosition(foot, out _, 0.6f, NavMesh.AllAreas))
                     throw new InvalidOperationException($"Off-mesh spawn at {marker.name}");
             }
-
-            if (world.profile.supplies)
-                hash = HashCode.Combine(hash, InspectSupplies(world));
-            Debug.Log($"Village seed {seed}, {world.InstanceCount} instances, {world.Trails.Count} trails, " +
-                      $"max waypoint slope {steepest:F1} degrees, {timer.ElapsedMilliseconds} ms");
-            return (world.InstanceCount, hash);
         }
 
         private static int InspectSupplies(WorldGenerator world)

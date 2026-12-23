@@ -99,7 +99,7 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
                 simulation.Grid.ScheduleNeighbors(simulation.Points, simulation.Radii, simulation.PointWorm, simulation.PointScale,
                     simulation.PointCount, settings.gridCellSize, settings.PairMargin,
                     simulation.Grid.ScheduleBuild(simulation.Points, simulation.Radii, simulation.PointWorm,
-                    simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
+                        simulation.PointActive, simulation.PointCount, settings.gridCellSize, default)).Complete();
 
                 for (int i = 0; i < simulation.PointCount; i++)
                 {
@@ -143,8 +143,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
                 {
                     for (int b = 8; b < 16; b++)
                     {
-                        float gap = Vector3.Distance(simulation.Positions[a],
-                            simulation.Positions[b]) - simulation.Radii[a] - simulation.Radii[b];
+                        float gap = Vector3.Distance(simulation.Positions[a], simulation.Positions[b])
+                            - simulation.Radii[a] - simulation.Radii[b];
                         closest = Mathf.Min(closest, gap);
                     }
                 }

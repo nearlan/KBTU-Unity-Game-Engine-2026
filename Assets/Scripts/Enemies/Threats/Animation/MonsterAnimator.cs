@@ -234,36 +234,15 @@ namespace RUSH.Enemies.Threats
             float dt = Time.deltaTime;
             if (Time.timeScale <= 0f || dt <= 0f)
             {
-                if (!warningPaused && warningSource && warningSource.isPlaying)
-                {
-                    warningSource.Pause();
-                    warningPaused = true;
-                }
-
+                PauseWarning();
                 return;
             }
 
             if (currentPhase == ThreatPhase.Frozen)
                 return;
 
-            if (warningPaused)
-            {
-                warningSource.UnPause();
-                warningPaused = false;
-            }
-
-            if (pendingWarning)
-                PlayWarning();
-            if (enteredFrame != Time.frameCount)
-            {
-                phaseAge += dt;
-                transitionAge += dt;
-            }
-
-            Clock = Mathf.Repeat(Clock + dt, 3600f);
-            if (currentPhase == ThreatPhase.Move || currentPhase == ThreatPhase.Attack)
-                Cycle = Mathf.Repeat(Cycle + Cadence * dt, 1f);
-            hitAge = Mathf.Min(1f, hitAge + dt);
+            ResumeWarning();
+            AdvanceTime(dt);
             Glow = 1f;
             if (currentPhase == ThreatPhase.Dead)
             {
@@ -281,6 +260,41 @@ namespace RUSH.Enemies.Threats
             body.SetGlow(Mathf.Lerp(previousGlow, Glow, weight));
             if (currentPhase == ThreatPhase.Dead && Progress >= 1f)
                 settled = true;
+        }
+
+        private void AdvanceTime(float dt)
+        {
+            if (enteredFrame != Time.frameCount)
+            {
+                phaseAge += dt;
+                transitionAge += dt;
+            }
+
+            Clock = Mathf.Repeat(Clock + dt, 3600f);
+            if (currentPhase == ThreatPhase.Move || currentPhase == ThreatPhase.Attack)
+                Cycle = Mathf.Repeat(Cycle + Cadence * dt, 1f);
+            hitAge = Mathf.Min(1f, hitAge + dt);
+        }
+
+        private void PauseWarning()
+        {
+            if (warningPaused || !warningSource || !warningSource.isPlaying)
+                return;
+
+            warningSource.Pause();
+            warningPaused = true;
+        }
+
+        private void ResumeWarning()
+        {
+            if (warningPaused)
+            {
+                warningSource.UnPause();
+                warningPaused = false;
+            }
+
+            if (pendingWarning)
+                PlayWarning();
         }
 
         protected static float Ease(float from, float to, float value)

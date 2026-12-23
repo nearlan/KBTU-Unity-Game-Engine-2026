@@ -38,8 +38,8 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             Vector3 direction = center - contactPoint;
             direction.y = 0f;
             Attacks++;
-            target.TakeDamage(new DamageInfo(LastDamage, contactPoint, direction.sqrMagnitude > 1e-6f ? direction.normalized
-                : Vector3.forward, source));
+            Vector3 hitDirection = direction.sqrMagnitude > 1e-6f ? direction.normalized : Vector3.forward;
+            target.TakeDamage(new DamageInfo(LastDamage, contactPoint, hitDirection, source));
         }
 
         private int CountTouching(Vector3 start, Vector3 end, float radius, out Vector3 contactPoint)

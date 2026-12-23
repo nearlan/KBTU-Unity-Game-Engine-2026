@@ -79,30 +79,47 @@ namespace RUSH.Saving
                 seed = world.ActiveSeed,
                 elapsedTime = ElapsedTime,
                 stageCompleted = world.Objective.Completed,
-                player = new PlayerData
-                {
-                    position = player.transform.position,
-                    yaw = player.transform.eulerAngles.y,
-                    pitch = look.Pitch,
-                    health = player.CurrentHealth,
-                    stamina = stamina.Current,
-                    exhausted = stamina.IsExhausted,
-                    crouching = movement.IsCrouching,
-                    boostMultiplier = movement.BoostMultiplier,
-                    boostRemaining = movement.BoostRemaining,
-                    backpack = CaptureItems(backpack),
-                    hands = CaptureItems(weapons.Hands),
-                    activeItem = IndexOf(weapons.Hands.Items, weapons.ActiveItem)
-                }
+                player = CapturePlayer()
             };
 
+            CaptureEnemies(data);
+            CaptureFuel(data);
+            CapturePickups(data);
+            CaptureDroppedWeapons(data);
+            return data;
+        }
+
+        private PlayerData CapturePlayer()
+        {
+            return new PlayerData
+            {
+                position = player.transform.position,
+                yaw = player.transform.eulerAngles.y,
+                pitch = look.Pitch,
+                health = player.CurrentHealth,
+                stamina = stamina.Current,
+                exhausted = stamina.IsExhausted,
+                crouching = movement.IsCrouching,
+                boostMultiplier = movement.BoostMultiplier,
+                boostRemaining = movement.BoostRemaining,
+                backpack = CaptureItems(backpack),
+                hands = CaptureItems(weapons.Hands),
+                activeItem = IndexOf(weapons.Hands.Items, weapons.ActiveItem)
+            };
+        }
+
+        private void CaptureEnemies(SaveData data)
+        {
             foreach (Enemy zombie in world.Zombies)
                 data.zombies.Add(CaptureEntity(zombie));
             foreach (Monster monster in world.Monsters)
                 data.monsters.Add(CaptureEntity(monster));
             foreach (WormSwarmController swarm in world.Swarms)
                 data.swarms.Add(CaptureSwarm(swarm));
+        }
 
+        private void CaptureFuel(SaveData data)
+        {
             foreach (LargeItem can in world.Objective.Fuel)
             {
                 data.fuel.Add(new FuelData
@@ -114,7 +131,10 @@ namespace RUSH.Saving
                     carried = can == weapons.CarriedItem
                 });
             }
+        }
 
+        private void CapturePickups(SaveData data)
+        {
             foreach (ItemPickup pickup in FindObjectsByType<ItemPickup>())
             {
                 if (!IsKnown(pickup.Definition))
@@ -129,7 +149,10 @@ namespace RUSH.Saving
                     resting = pickup.TryGetComponent(out Rigidbody body) && body.isKinematic
                 });
             }
+        }
 
+        private void CaptureDroppedWeapons(SaveData data)
+        {
             foreach (Weapon weapon in FindObjectsByType<Weapon>())
             {
                 if (weapon.IsEquipped || !IsKnown(weapon.ItemDefinition))
@@ -143,8 +166,6 @@ namespace RUSH.Saving
                     rotation = weapon.transform.rotation
                 });
             }
-
-            return data;
         }
 
         private List<ItemData> CaptureItems(Inventory source)

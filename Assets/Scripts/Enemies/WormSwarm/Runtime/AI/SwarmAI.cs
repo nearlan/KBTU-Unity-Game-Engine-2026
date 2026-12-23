@@ -108,8 +108,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
                     nextNavigationTime = time + settings.navigationUpdateInterval;
                     navigation.Cluster(simulation, settings.groupLinkDistance);
                     Vector3 main = navigation.Centroid(navigation.MainGroup);
-                    targetDetected = hasTarget && (Vector3.Distance(main, targetPosition) <= settings.detectionRadius ||
-                        ClosestDistance <= settings.detectionRadius);
+                    float nearest = Mathf.Min(ClosestDistance, Vector3.Distance(main, targetPosition));
+                    targetDetected = hasTarget && nearest <= settings.detectionRadius;
                     if (targetDetected)
                         LastKnownTarget = targetPosition;
 
@@ -250,25 +250,33 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
                         break;
 
                     default:
-                        Vector3 destination = navigation.GroupCount > 0 ? navigation.Destination(group) : targetPosition;
-                        Vector3 waypoint = settings.climbing || navigation.GroupCount == 0 ? destination
-                            : navigation.Waypoint(group, head, settings.waypointReachDistance);
-                        bool finalLeg = (waypoint - destination).sqrMagnitude < 0.01f;
-                        float spread = finalLeg ? Mathf.Clamp01(Vector3.Distance(head,
-                            destination) / (settings.formationSpread * 8f)) : CornerSpread;
-                        worm.Target = waypoint + worm.FormationOffset * spread;
-                        worm.SpeedMultiplier = State switch
-                        {
-                            SwarmState.Searching => settings.searchSpeedMultiplier,
-                            SwarmState.Chasing => settings.chaseSpeedMultiplier,
-                            SwarmState.Attacking => settings.attackSpeedMultiplier,
-                            SwarmState.Regrouping => settings.chaseSpeedMultiplier,
-                            _ => 1f
-                        };
-                        worm.RearWeight = State == SwarmState.Searching ? SearchRear : ChaseRear;
+                        FollowGroup(ref worm, head, group, targetPosition);
                         break;
                 }
             }
+        }
+
+        private void FollowGroup(ref WormData worm, Vector3 head, int group, Vector3 targetPosition)
+        {
+            Vector3 destination = navigation.GroupCount > 0 ? navigation.Destination(group) : targetPosition;
+            Vector3 waypoint = settings.climbing || navigation.GroupCount == 0
+                ? destination
+                : navigation.Waypoint(group, head, settings.waypointReachDistance);
+            bool finalLeg = (waypoint - destination).sqrMagnitude < 0.01f;
+            float spread = finalLeg
+                ? Mathf.Clamp01(Vector3.Distance(head, destination) / (settings.formationSpread * 8f))
+                : CornerSpread;
+
+            worm.Target = waypoint + worm.FormationOffset * spread;
+            worm.SpeedMultiplier = State switch
+            {
+                SwarmState.Searching => settings.searchSpeedMultiplier,
+                SwarmState.Chasing => settings.chaseSpeedMultiplier,
+                SwarmState.Attacking => settings.attackSpeedMultiplier,
+                SwarmState.Regrouping => settings.chaseSpeedMultiplier,
+                _ => 1f
+            };
+            worm.RearWeight = State == SwarmState.Searching ? SearchRear : ChaseRear;
         }
 
         private Vector3 WrapPoint(in WormData worm, float time)
@@ -344,44 +352,53 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
             if (leapBudget < 1f)
                 return;
 
-            Vector3 up = simulation.Up;
-            Vector3 lead = targetVelocity - up * Vector3.Dot(targetVelocity, up);
-            float minSquared = settings.leapMinDistance * settings.leapMinDistance;
-            float maxSquared = settings.leapMaxDistance * settings.leapMaxDistance;
-            float maxSpeed = settings.maxPointSpeed * LeapSpeedMargin;
             int start = random.Next(simulation.WormCount);
-
             for (int n = 0; n < simulation.WormCount && leapBudget >= 1f; n++)
             {
                 int w = (start + n) % simulation.WormCount;
-                WormData worm = worms[w];
-                if (!worm.Alive || worm.LeapTimer > 0f || worm.LeapCooldown > 0f || simulation.Grounded[worm.FirstPoint] == 0)
+                if (!TryLeap(simulation, w, targetPosition))
                     continue;
 
-                Vector3 head = simulation.HeadPosition(w);
-                Vector3 aim = LeapAim(targetPosition, up);
-                float distanceSquared = (aim - head).sqrMagnitude;
-                if (distanceSquared < minSquared || distanceSquared > maxSquared)
-                    continue;
-
-                Vector3 center = simulation.BodyCenter(w);
-                if (!TryLeapVelocity(center, aim, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed,
-                    out _, out float time))
-                    continue;
-
-                Vector3 led = aim + lead * ((time + settings.leapWindup) * settings.leapLead);
-                if (!TryLeapVelocity(center, led, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed,
-                    out Vector3 velocity, out time))
-                    continue;
-
-                if (IsLeapBlocked(head + up * LeapLaunchOffset, led))
-                    continue;
-
-                simulation.Launch(w, velocity, time, settings.leapWindup);
                 worms[w].LeapCooldown = settings.leapCooldown * Mathf.Lerp(0.7f, 1.3f, (float)random.NextDouble());
                 leapBudget -= 1f;
                 Leaps++;
             }
+        }
+
+        private bool TryLeap(WormSimulation simulation, int w, Vector3 targetPosition)
+        {
+            WormData worm = simulation.Worms[w];
+            if (!worm.Alive || worm.LeapTimer > 0f || worm.LeapCooldown > 0f || simulation.Grounded[worm.FirstPoint] == 0)
+                return false;
+
+            Vector3 up = simulation.Up;
+            Vector3 head = simulation.HeadPosition(w);
+            Vector3 aim = LeapAim(targetPosition, up);
+            float distanceSquared = (aim - head).sqrMagnitude;
+            if (distanceSquared < settings.leapMinDistance * settings.leapMinDistance ||
+                distanceSquared > settings.leapMaxDistance * settings.leapMaxDistance)
+                return false;
+
+            Vector3 center = simulation.BodyCenter(w);
+            if (!TryLeapVelocity(center, aim, out _, out float flightTime))
+                return false;
+
+            Vector3 lead = targetVelocity - up * Vector3.Dot(targetVelocity, up);
+            Vector3 predictedAim = aim + lead * ((flightTime + settings.leapWindup) * settings.leapLead);
+            if (!TryLeapVelocity(center, predictedAim, out Vector3 velocity, out flightTime))
+                return false;
+
+            if (IsLeapBlocked(head + up * LeapLaunchOffset, predictedAim))
+                return false;
+
+            simulation.Launch(w, velocity, flightTime, settings.leapWindup);
+            return true;
+        }
+
+        private bool TryLeapVelocity(Vector3 from, Vector3 to, out Vector3 velocity, out float flightTime)
+        {
+            return TryLeapVelocity(from, to, settings.gravity, settings.damping, settings.leapArcHeight,
+                settings.maxPointSpeed * LeapSpeedMargin, out velocity, out flightTime);
         }
 
         private Vector3 LeapAim(Vector3 targetPosition, Vector3 up)

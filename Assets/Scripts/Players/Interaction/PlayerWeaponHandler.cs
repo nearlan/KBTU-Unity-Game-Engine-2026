@@ -374,7 +374,8 @@ namespace RUSH.Players.Interaction
         {
             orderedHands.Clear();
             orderedHands.AddRange(hands.Items);
-            orderedHands.Sort((a, b) => a.Position.y != b.Position.y ? a.Position.y.CompareTo(b.Position.y)
+            orderedHands.Sort((a, b) => a.Position.y != b.Position.y
+                ? a.Position.y.CompareTo(b.Position.y)
                 : a.Position.x.CompareTo(b.Position.x));
             return orderedHands;
         }

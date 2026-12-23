@@ -181,14 +181,48 @@ namespace RUSH.Level
 
         private void Build(int worldSeed)
         {
+            bool playing = Application.IsPlaying(gameObject);
             var plan = new WorldLayout(profile, worldSeed);
             Vector3 center = transform.position;
             root = new GameObject($"Generated Village [{worldSeed}]");
             SceneManager.MoveGameObjectToScene(root, gameObject.scene);
             root.transform.position = center;
-            if (!Application.IsPlaying(gameObject))
+            if (!playing)
                 root.hideFlags = HideFlags.DontSave;
 
+            CreateTerrain(plan);
+            Transform blockers = Child("Obstacles", root.transform);
+            Transform spawns = Child("Spawns", root.transform);
+            AddBorders(blockers, plan.Half);
+            var scatter = new WorldScatter(profile, plan, Ground, Child("Forest colliders", blockers), center, keepClear);
+            foreach (Vector2[] trail in plan.Trails)
+                trails.Add(Array.ConvertAll(trail, scatter.Surface));
+            BuildSites(plan, scatter, spawns, blockers, worldSeed);
+
+            if (forest)
+                scatter.Forest(worldSeed);
+            if (rocks)
+                scatter.Rocks(worldSeed);
+            Physics.SyncTransforms();
+            Bake(blockers, center);
+            if (Objective)
+            {
+                new LootGenerator(plan, scatter, profile.supplies, Objective, Child("Loot", root.transform), worldSeed).Populate();
+                Physics.SyncTransforms();
+            }
+
+            if (playing)
+                SpawnEnemies(worldSeed);
+            if (vegetation)
+                scatter.Vegetation(worldSeed);
+            batches = scatter.Batches;
+            RenderPipelineManager.beginCameraRendering += batches.Draw;
+            if (playing && player)
+                PlacePlayer();
+        }
+
+        private void CreateTerrain(WorldLayout plan)
+        {
             data = new TerrainData { name = "Village heights", hideFlags = HideFlags.DontSave };
             plan.Sculpt(data);
             GameObject ground = Terrain.CreateTerrainGameObject(data);
@@ -201,68 +235,49 @@ namespace RUSH.Level
             Ground.basemapDistance = 155;
             Ground.heightmapPixelError = 3;
             Ground.Flush();
+        }
 
-            Transform blockers = Child("Obstacles", root.transform);
-            Transform spawns = Child("Spawns", root.transform);
-            AddBorders(blockers, plan.Half);
-            var scatter = new WorldScatter(profile, plan, Ground, Child("Forest colliders", blockers), center, keepClear);
+        private void BuildSites(WorldLayout plan, WorldScatter scatter, Transform spawns, Transform blockers, int worldSeed)
+        {
             var sites = new VillageSites(profile, worldSeed);
-            foreach (Vector2[] trail in plan.Trails)
-                trails.Add(Array.ConvertAll(trail, scatter.Surface));
             for (int i = 0; i < plan.Sites.Length; i++)
             {
                 var site = (WorldLayout.Site)i;
-                Vector3 position = scatter.Surface(plan.Sites[i]);
-                Transform marker = Child(i == 0 ? "Player" : "Enemy - " + site, spawns);
-                marker.position = position;
-                if (i == 0)
+                bool isStart = site == WorldLayout.Site.Trailhead;
+                Transform marker = Child(isStart ? "Player" : "Enemy - " + site, spawns);
+                marker.position = scatter.Surface(plan.Sites[i]);
+                if (isStart)
                     PlayerSpawn = marker;
                 else
                     enemySpawns.Add(marker);
-                bool startArea = site == WorldLayout.Site.Trailhead && profile.supplies;
-                if (!buildingsAndProps && !startArea)
+
+                bool hasObjective = isStart && profile.supplies;
+                if (!buildingsAndProps && !hasObjective)
                     continue;
 
                 Transform group = Child(site.ToString(), blockers);
-                group.position = position;
-                if (startArea)
+                group.position = marker.position;
+                if (hasObjective)
                     Objective = sites.StartArea(group, player);
                 if (buildingsAndProps)
                     sites.Dress(site, group);
             }
+        }
 
-            if (forest)
-                scatter.Forest(worldSeed);
-            if (rocks)
-                scatter.Rocks(worldSeed);
-            Physics.SyncTransforms();
-            Bake(blockers, center);
-            if (Objective)
-            {
-                var loot = new LootGenerator(plan, scatter, profile.supplies, Objective, Child("Loot", root.transform), worldSeed);
-                loot.Populate();
-                Physics.SyncTransforms();
-            }
+        private void SpawnEnemies(int worldSeed)
+        {
+            Transform enemies = Child("Enemies", root.transform);
+            SpawnZombies(enemies, worldSeed);
+            threats = new ThreatSpawner(this, enemies, worldSeed);
+            threats.Populate();
+        }
 
-            if (Application.IsPlaying(gameObject))
-            {
-                Transform enemies = Child("Enemies", root.transform);
-                SpawnZombies(enemies, worldSeed);
-                threats = new ThreatSpawner(this, enemies, worldSeed);
-                threats.Populate();
-            }
-
-            if (vegetation)
-                scatter.Vegetation(worldSeed);
-            batches = scatter.Batches;
-            RenderPipelineManager.beginCameraRendering += batches.Draw;
-            if (player && Application.IsPlaying(gameObject))
-            {
-                bool enabledBefore = player.enabled;
-                player.enabled = false;
-                player.transform.SetPositionAndRotation(PlayerSpawn.position + Vector3.up * 0.12f, Quaternion.identity);
-                player.enabled = enabledBefore;
-            }
+        private void PlacePlayer()
+        {
+            bool wasEnabled = player.enabled;
+            player.enabled = false;
+            player.transform.SetPositionAndRotation(PlayerSpawn.position + Vector3.up * 0.12f, Quaternion.identity);
+            player.enabled = wasEnabled;
         }
 
         private static Transform Child(string label, Transform parent)
@@ -335,43 +350,60 @@ namespace RUSH.Level
                 return false;
 
             var path = new NavMeshPath();
-            var reached = new HashSet<Vector3> { PlayerSpawn.position };
-            bool Connected(Vector3 a, Vector3 b) =>
-                NavMesh.CalculatePath(a, b, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
-            foreach (Vector3[] road in trails)
+            foreach (Vector3[] trail in trails)
             {
-                if (!NavMesh.SamplePosition(road[0], out NavMeshHit prev, 1, NavMesh.AllAreas))
+                if (!IsWalkable(trail, path))
                     return false;
-
-                for (int i = 1; i < road.Length; i++)
-                {
-                    if (!NavMesh.SamplePosition(road[i], out NavMeshHit next, 1, NavMesh.AllAreas) ||
-                        !Connected(prev.position, next.position) || !Connected(next.position, prev.position))
-                        return false;
-
-                    prev = next;
-                }
             }
 
-            int count;
-            do
+            HashSet<Vector3> reachable = ReachableFrom(PlayerSpawn.position);
+            foreach (Transform spawn in enemySpawns)
             {
-                count = reached.Count;
-                foreach (Vector3[] road in trails)
-                {
-                    if (reached.Contains(road[0]))
-                        reached.Add(road[^1]);
-                    if (reached.Contains(road[^1]))
-                        reached.Add(road[0]);
-                }
-            } while (count != reached.Count);
-            foreach (Transform target in enemySpawns)
-            {
-                if (!reached.Contains(target.position))
+                if (!reachable.Contains(spawn.position))
                     return false;
             }
 
             return true;
+        }
+
+        private static bool IsWalkable(Vector3[] trail, NavMeshPath path)
+        {
+            if (!NavMesh.SamplePosition(trail[0], out NavMeshHit previous, 1, NavMesh.AllAreas))
+                return false;
+
+            for (int i = 1; i < trail.Length; i++)
+            {
+                if (!NavMesh.SamplePosition(trail[i], out NavMeshHit next, 1, NavMesh.AllAreas) ||
+                    !IsConnected(previous.position, next.position, path) ||
+                    !IsConnected(next.position, previous.position, path))
+                    return false;
+
+                previous = next;
+            }
+
+            return true;
+        }
+
+        private static bool IsConnected(Vector3 from, Vector3 to, NavMeshPath path) =>
+            NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+
+        private HashSet<Vector3> ReachableFrom(Vector3 start)
+        {
+            var reachable = new HashSet<Vector3> { start };
+            int count;
+            do
+            {
+                count = reachable.Count;
+                foreach (Vector3[] trail in trails)
+                {
+                    if (reachable.Contains(trail[0]))
+                        reachable.Add(trail[^1]);
+                    if (reachable.Contains(trail[^1]))
+                        reachable.Add(trail[0]);
+                }
+            } while (count != reachable.Count);
+
+            return reachable;
         }
 
         private void OnDrawGizmosSelected()

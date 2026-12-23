@@ -171,38 +171,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
             float3 headMotion = headTangent;
             bool winding = worm.Winding != 0;
             if (!winding && (unsticking || worm.HasTarget != 0))
-            {
-                int contact = Grounded[first] != 0 ? first : first + 1;
-                float3 surface = headGrounded ? ContactNormals[contact] : up;
-                float3 fallback = SimulationMath.Planar(headTangent, surface);
-                float3 desired;
-                if (c.Climbing)
-                {
-                    float3 direction = SimulationMath.Normalized(unsticking ? worm.UnstickDirection : worm.Target - head, headTangent);
-                    float3 wall = headGrounded ? WallNormals[contact] : up;
-                    float into = math.dot(direction, wall);
-                    if (headGrounded && into < -StepConstants.ClimbThreshold && wall.y < StepConstants.SteepNormalY)
-                    {
-                        surface = wall;
-                        desired = SimulationMath.Planar(direction, wall) + SimulationMath.Planar(up, wall) * -into;
-                    }
-                    else
-                    {
-                        desired = SimulationMath.Planar(direction, surface);
-                    }
-                }
-                else
-                {
-                    float3 flat = unsticking ? worm.UnstickDirection : SimulationMath.Planar(worm.Target - head, up);
-                    desired = SimulationMath.Planar(SimulationMath.Normalized(flat, fallback), surface);
-                }
-
-                desired = SimulationMath.Normalized(desired, SimulationMath.Normalized(fallback, headTangent));
-                float3 velocity = (head - Previous[first]) * (c.InverseDeltaTime / worm.Scale);
-                float3 planarVelocity = SimulationMath.Planar(velocity, surface);
-                steering = SimulationMath.ClampLength((desired * worm.Speed - planarVelocity) * StepConstants.SteeringResponse, c.Acceleration) * control;
-                headMotion = desired;
-            }
+                steering = Steer(worm, c, headTangent, out headMotion) * control;
 
             float omega = 2f * math.PI * worm.WiggleFrequency;
             float push = c.FrictionAlong * worm.Speed * c.BodyPush * activity;
@@ -235,12 +204,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
                 }
                 else if (contact != 0)
                 {
-                    bool surfaceContact = (contact & ContactKind.Surface) != 0;
-                    float3 wall = WallNormals[i];
-                    float3 motion = k == 0 ? headMotion : tangent;
-                    float3 grip = math.abs(math.dot(motion, normal)) <= math.abs(math.dot(motion, wall)) ? normal : wall;
-                    acceleration = c.Gravity * (surfaceContact ? c.SurfaceGravity : c.PileGravity)
-                                   - grip * (c.Adhesion * (surfaceContact ? 1f : StepConstants.PileAdhesionScale));
+                    acceleration = ContactAcceleration(i, c, normal, k == 0 ? headMotion : tangent);
                 }
 
                 if (lateralLength > 1e-4f)
@@ -262,6 +226,54 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
 
                 Accelerations[i] = acceleration;
             }
+        }
+
+        private float3 Steer(WormJobData worm, StepConstants c, float3 headTangent, out float3 desired)
+        {
+            int first = worm.FirstPoint;
+            float3 head = Positions[first];
+            float3 up = c.Up;
+            bool headGrounded = Grounded[first] != 0 || Grounded[first + 1] != 0;
+            bool unsticking = worm.UnstickTimer > 0f;
+            int contact = Grounded[first] != 0 ? first : first + 1;
+            float3 surface = headGrounded ? ContactNormals[contact] : up;
+            float3 fallback = SimulationMath.Planar(headTangent, surface);
+            if (c.Climbing)
+            {
+                float3 direction = SimulationMath.Normalized(unsticking ? worm.UnstickDirection : worm.Target - head, headTangent);
+                float3 wall = headGrounded ? WallNormals[contact] : up;
+                float into = math.dot(direction, wall);
+                bool climbsWall = headGrounded && into < -StepConstants.ClimbThreshold && wall.y < StepConstants.SteepNormalY;
+                if (climbsWall)
+                {
+                    surface = wall;
+                    desired = SimulationMath.Planar(direction, wall) + SimulationMath.Planar(up, wall) * -into;
+                }
+                else
+                {
+                    desired = SimulationMath.Planar(direction, surface);
+                }
+            }
+            else
+            {
+                float3 flat = unsticking ? worm.UnstickDirection : SimulationMath.Planar(worm.Target - head, up);
+                desired = SimulationMath.Planar(SimulationMath.Normalized(flat, fallback), surface);
+            }
+
+            desired = SimulationMath.Normalized(desired, SimulationMath.Normalized(fallback, headTangent));
+            float3 velocity = (head - Previous[first]) * (c.InverseDeltaTime / worm.Scale);
+            float3 planarVelocity = SimulationMath.Planar(velocity, surface);
+            float3 correction = (desired * worm.Speed - planarVelocity) * StepConstants.SteeringResponse;
+            return SimulationMath.ClampLength(correction, c.Acceleration);
+        }
+
+        private float3 ContactAcceleration(int i, StepConstants c, float3 normal, float3 motion)
+        {
+            bool onSurface = (Grounded[i] & ContactKind.Surface) != 0;
+            float3 wall = WallNormals[i];
+            float3 grip = math.abs(math.dot(motion, normal)) <= math.abs(math.dot(motion, wall)) ? normal : wall;
+            return c.Gravity * (onSurface ? c.SurfaceGravity : c.PileGravity)
+                   - grip * (c.Adhesion * (onSurface ? 1f : StepConstants.PileAdhesionScale));
         }
 
         private void Fly(WormJobData worm, StepConstants c, float3 headTangent)
