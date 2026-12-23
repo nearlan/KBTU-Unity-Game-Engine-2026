@@ -24,3 +24,4 @@ MonoBehaviour:
   heldController: {fileID: 22100000, guid: 876bb213909c93846ad9559d488dce42, type: 2}
   multiplier: 1.3
   duration: 30
+  drinkClip: {fileID: 8300000, guid: e5869d411219cd3469a932bd420098ca, type: 3}

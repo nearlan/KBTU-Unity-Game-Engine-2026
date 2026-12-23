@@ -55,6 +55,7 @@ namespace RUSH.Players.Interaction
         private bool isInspecting;
         private bool suppressAutoSelect;
         private InventoryItem pendingItemUse;
+        private float nextMeleeAttack;
 
         public event Action<Weapon> Fired;
         public event Action SelectionChanged;
@@ -281,13 +282,19 @@ namespace RUSH.Players.Interaction
             if (selected == null || pendingItemUse != null)
                 return;
 
-            bool melee = selected.Definition is MeleeWeaponDefinition;
-            if (!melee && !selected.Definition.IsUsable)
+            var melee = selected.Definition as MeleeWeaponDefinition;
+            if (melee != null && Time.time < nextMeleeAttack)
+                return;
+            if (melee == null && !selected.Definition.IsUsable)
                 return;
 
             if (arms.PlayItemUse())
+            {
                 pendingItemUse = selected;
-            else if (!melee)
+                if (melee != null)
+                    nextMeleeAttack = Time.time + melee.AttackInterval;
+            }
+            else if (melee == null)
                 itemActions.Use(hands, selected);
         }
 
@@ -300,8 +307,12 @@ namespace RUSH.Players.Interaction
 
             if (item.Definition is MeleeWeaponDefinition melee)
             {
-                if (!InputBlocked)
-                    melee.Strike(AimRay, gameObject);
+                if (InputBlocked)
+                    return;
+
+                var impact = melee.Strike(AimRay, gameObject);
+                if (impact != MeleeWeaponDefinition.Impact.Miss)
+                    arms.PlayRebound(impact == MeleeWeaponDefinition.Impact.Target ? melee.TargetClip : melee.SurfaceClip);
             }
             else
                 itemActions.Use(hands, item);

@@ -10,16 +10,25 @@ namespace RUSH.Items.Definitions
     {
         private const int SweepRays = 8;
 
+        public enum Impact { Miss, Surface, Target }
+
         [SerializeField, Min(0f)] private float range = 1.75f;
         [SerializeField, Min(0f)] private float damage = 40f;
         [SerializeField, Min(0f)] private float sweepRadius = 0.35f;
+        [SerializeField, Min(0f)] private float attackInterval = .52f;
+        [SerializeField] private AudioClip targetClip;
+        [SerializeField] private AudioClip surfaceClip;
 
-        public void Strike(Ray ray, GameObject owner)
+        public float AttackInterval => attackInterval;
+        public AudioClip TargetClip => targetClip;
+        public AudioClip SurfaceClip => surfaceClip;
+
+        public Impact Strike(Ray ray, GameObject owner)
         {
-            if (TryFindTarget(ray, owner.transform, out Contact closest))
+            if (TryFindTarget(ray, owner.transform, out Contact closest, out bool hitSurface))
             {
                 closest.Apply(damage, ray.direction, owner);
-                return;
+                return Impact.Target;
             }
 
             Quaternion view = Quaternion.LookRotation(ray.direction);
@@ -28,7 +37,7 @@ namespace RUSH.Items.Definitions
             {
                 float angle = i * 2f * Mathf.PI / SweepRays;
                 Vector3 offset = new(Mathf.Cos(angle) * sweepRadius, Mathf.Sin(angle) * sweepRadius, range);
-                if (!TryFindTarget(new Ray(ray.origin, view * offset), owner.transform, out Contact contact) ||
+                if (!TryFindTarget(new Ray(ray.origin, view * offset), owner.transform, out Contact contact, out _) ||
                     (found && contact.Distance >= closest.Distance))
                     continue;
 
@@ -36,14 +45,17 @@ namespace RUSH.Items.Definitions
                 found = true;
             }
 
-            if (found)
-                closest.Apply(damage, ray.direction, owner);
+            if (!found)
+                return hitSurface ? Impact.Surface : Impact.Miss;
+
+            closest.Apply(damage, ray.direction, owner);
+            return Impact.Target;
         }
 
-        private bool TryFindTarget(Ray ray, Transform owner, out Contact contact)
+        private bool TryFindTarget(Ray ray, Transform owner, out Contact contact, out bool blocked)
         {
             contact = default;
-            bool blocked = PhysicsQuery.Raycast(ray, range, Physics.DefaultRaycastLayers, owner, out RaycastHit hit);
+            blocked = PhysicsQuery.Raycast(ray, range, Physics.DefaultRaycastLayers, owner, out RaycastHit hit);
             if (ShootableRegistry.Raycast(ray, blocked ? hit.distance : range, out ShootableHit shot))
             {
                 contact = new Contact { Shot = shot, Point = shot.Point, Distance = shot.Distance };

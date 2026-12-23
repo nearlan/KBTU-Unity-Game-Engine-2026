@@ -23,6 +23,7 @@ namespace RUSH.Players.Animation
         private static readonly int UnholsterState = Animator.StringToHash("Unholster");
         private static readonly int ItemEquipState = Animator.StringToHash("Base Layer.Equip");
         private static readonly int ItemUseState = Animator.StringToHash("Base Layer.Use");
+        private static readonly int ReboundState = Animator.StringToHash("Base Layer.Rebound");
 
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private Renderer[] renderers;
@@ -95,6 +96,15 @@ namespace RUSH.Players.Animation
                 return false;
             animator.CrossFadeInFixedTime(ItemUseState, .07f, 0, 0f);
             return true;
+        }
+
+        // Called by the tab opening and hammer swing animation events.
+        private void OnItemSound(AudioClip clip) => PlayClip(clip);
+
+        public void PlayRebound(AudioClip clip)
+        {
+            PlayClip(clip);
+            animator.CrossFadeInFixedTime(ReboundState, .035f, 0, 0f);
         }
 
         public void UpdateLocomotion(float movement, bool running, bool aiming)

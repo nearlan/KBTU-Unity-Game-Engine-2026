@@ -24,3 +24,7 @@ MonoBehaviour:
   heldController: {fileID: 22100000, guid: 4b8d96457b374fe4c835f6730b25dce9, type: 2}
   range: 1.75
   damage: 40
+  sweepRadius: 0.35
+  attackInterval: 0.52
+  targetClip: {fileID: 8300000, guid: ca97d0176e61f2a478f121efb126856c, type: 3}
+  surfaceClip: {fileID: 8300000, guid: f32925b9385e9d740b9fed9508800b02, type: 3}
