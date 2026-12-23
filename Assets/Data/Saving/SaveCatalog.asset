@@ -31,6 +31,15 @@ MonoBehaviour:
   - {fileID: 11400000, guid: be4a5dee2f37d4645b31f7e60e93ef73, type: 2}
   - {fileID: 11400000, guid: aaf863fedca038047a67542e72723645, type: 2}
   - {fileID: 11400000, guid: 40023a743db824c4bbd276dc0f8e1582, type: 2}
+  - {fileID: 11400000, guid: aa668d2e882857e4ab0a6657997ba691, type: 2}
+  - {fileID: 11400000, guid: 0acc6ecec9482db44b49f3f9b8fd14b5, type: 2}
+  - {fileID: 11400000, guid: bcd944d50337708458e8efc9683a494d, type: 2}
+  - {fileID: 11400000, guid: d57fcb48bacd20549898921c633159ac, type: 2}
+  - {fileID: 11400000, guid: 22aa60f1c4612b741994c8d6fabee180, type: 2}
+  - {fileID: 11400000, guid: 99a0378a698b4aa4f9091a161d3c669d, type: 2}
+  - {fileID: 11400000, guid: a33214da0b117cd4a9d99541081c75a1, type: 2}
+  - {fileID: 11400000, guid: b88eb69c481bc9341a56f7ede2522ace, type: 2}
+  - {fileID: 11400000, guid: 44dfcbd93e8be35489b596fce7ad9ee7, type: 2}
   weapons:
   - {fileID: 3614577700253664027, guid: 3bd6a1ea04170c346a37cf52b86a7c4d, type: 3}
   - {fileID: 7006111102865475090, guid: a29024d1a75295b4790901ac03695c72, type: 3}

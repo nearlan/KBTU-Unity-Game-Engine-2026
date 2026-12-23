@@ -1,4 +1,5 @@
 using RUSH.Players.Interaction;
+using RUSH.Weapons.Attachments;
 using UnityEngine;
 
 namespace RUSH.Players.Movement
@@ -9,6 +10,7 @@ namespace RUSH.Players.Movement
         [SerializeField] private PlayerInputReader input;
         [SerializeField] private Transform pitchPivot;
         [SerializeField] private Camera viewCamera;
+        [SerializeField] private Camera armsCamera;
 
         [Header("Sensitivity")]
         [SerializeField, Min(0f)] private float sensitivity = 0.1f;
@@ -26,6 +28,10 @@ namespace RUSH.Players.Movement
 
         private float pitch;
         private bool isAiming;
+        private AimView? aimView;
+        private float defaultArmsFieldOfView;
+        private Vector3 eyePosition;
+        private float eyeHeight;
         private Vector2 targetRecoil;
         private Vector2 currentRecoil;
         private float recoilReturnCooldown;
@@ -57,12 +63,15 @@ namespace RUSH.Players.Movement
         private void Start()
         {
             viewCamera.fieldOfView = defaultFieldOfView;
+            eyePosition = viewCamera.transform.localPosition;
+            if (armsCamera != null)
+                defaultArmsFieldOfView = armsCamera.fieldOfView;
         }
 
         private void Update()
         {
             float deltaTime = Time.deltaTime;
-            Vector2 delta = inputBlocked ? Vector2.zero : input.Look * sensitivity;
+            Vector2 delta = inputBlocked ? Vector2.zero : input.Look * (sensitivity * ZoomSensitivity());
 
             transform.Rotate(0f, delta.x, 0f, Space.Self);
             delta.y += AbsorbRecoilCompensation(delta.y);
@@ -72,14 +81,35 @@ namespace RUSH.Players.Movement
             float viewPitch = Mathf.Clamp(pitch - currentRecoil.x, pitchLimits.x, pitchLimits.y);
             pitchPivot.localRotation = Quaternion.Euler(viewPitch, currentRecoil.y, 0f);
 
-            float targetFieldOfView = isAiming ? aimFieldOfView : defaultFieldOfView;
-            float blend = 1f - Mathf.Exp(-fieldOfViewSpeed * deltaTime);
-            viewCamera.fieldOfView = Mathf.Lerp(viewCamera.fieldOfView, targetFieldOfView, blend);
+            UpdateView(deltaTime);
         }
 
-        public void SetAiming(bool aiming)
+        public void SetAiming(bool aiming, AimView? view = null)
         {
             isAiming = aiming;
+            aimView = aiming ? view : null;
+        }
+
+        private void UpdateView(float deltaTime)
+        {
+            float blend = 1f - Mathf.Exp(-fieldOfViewSpeed * deltaTime);
+            float ironSightFieldOfView = isAiming ? aimFieldOfView : defaultFieldOfView;
+            viewCamera.fieldOfView = Mathf.Lerp(viewCamera.fieldOfView, aimView?.FieldOfView ?? ironSightFieldOfView, blend);
+
+            if (armsCamera != null)
+                armsCamera.fieldOfView = Mathf.Lerp(armsCamera.fieldOfView, aimView?.ArmsFieldOfView ?? defaultArmsFieldOfView, blend);
+
+            eyeHeight = Mathf.Lerp(eyeHeight, aimView?.EyeHeight ?? 0f, blend);
+            Transform view = viewCamera.transform;
+            view.localPosition = eyePosition + view.localRotation * (Vector3.up * eyeHeight);
+        }
+
+        private float ZoomSensitivity()
+        {
+            if (aimView is not { } view || view.FieldOfView >= aimFieldOfView)
+                return 1f;
+
+            return Mathf.Tan(view.FieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(aimFieldOfView * 0.5f * Mathf.Deg2Rad);
         }
 
         internal void SetView(float yaw, float newPitch)

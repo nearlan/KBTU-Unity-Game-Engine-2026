@@ -20,6 +20,7 @@ namespace RUSH.UI.Inventory
         [SerializeField] private PlayerItemActions itemActions;
         [SerializeField] private PlayerWeaponHandler weaponHandler;
         [SerializeField] private PlayerLook look;
+        [SerializeField] private PlayerWeaponCustomizer customizer;
 
         [Header("View")]
         [SerializeField] private RectTransform panel;
@@ -57,7 +58,7 @@ namespace RUSH.UI.Inventory
             foreach (InventoryGridView grid in handGrids)
                 grid.Bind(this);
             if (details != null)
-                details.Bind(UseInspectedItem, DropInspectedItem);
+                details.Bind(UseInspectedItem, DropInspectedItem, DetachFromInspected);
 
             if (dragGhost != null)
             {
@@ -193,7 +194,16 @@ namespace RUSH.UI.Inventory
             if (grid != null)
             {
                 Vector2Int cell = ToInventoryCell(grid, grid.ScreenToCell(pointer));
-                drag.Drop(InventoryOf(grid), cell);
+                if (TryGetAttachTarget(grid, cell, out InventoryItem target))
+                {
+                    AttachmentStatus status = customizer.Attach(drag.Source, drag.Item, (Weapon)target.Instance);
+                    Inspect(InventoryOf(grid), target);
+                    details?.SetFeedback(StatusMessage(status));
+                }
+                else
+                {
+                    drag.Drop(InventoryOf(grid), cell);
+                }
             }
             else if (!RectTransformUtility.RectangleContainsScreenPoint(panel, pointer, null))
             {
@@ -210,7 +220,7 @@ namespace RUSH.UI.Inventory
             if (item == null)
                 return;
 
-            if (item.Definition.IsUsable)
+            if (CanUse(item))
                 UseItem(source, item);
             else if (source == Hands)
                 weaponHandler.Select(item);
@@ -231,12 +241,77 @@ namespace RUSH.UI.Inventory
 
         private void UseInspectedItem()
         {
-            if (CanActOnInspectedItem && inspectedItem.Definition.IsUsable)
+            if (CanActOnInspectedItem && CanUse(inspectedItem))
                 UseItem(inspectedInventory, inspectedItem);
+        }
+
+        private static bool CanUse(InventoryItem item)
+        {
+            return item.Definition.IsUsable || item.Definition is WeaponAttachmentDefinition;
+        }
+
+        private bool TryGetAttachTarget(InventoryGridView grid, Vector2Int cell, out InventoryItem target)
+        {
+            target = InventoryOf(grid).GetAt(cell);
+            return target?.Instance is Weapon && drag.Item.Definition is WeaponAttachmentDefinition;
+        }
+
+        private void AttachItem(ItemInventory source, InventoryItem item)
+        {
+            AttachmentStatus status = customizer.Attach(source, item, out Weapon weapon);
+            if (status == AttachmentStatus.Ready)
+                InspectWeapon(weapon);
+            else
+                Inspect(source, item);
+            details?.SetFeedback(StatusMessage(status));
+        }
+
+        private void InspectWeapon(Weapon weapon)
+        {
+            foreach (ItemInventory source in new[] { Hands, inventory })
+            {
+                foreach (InventoryItem item in source.Items)
+                {
+                    if (item.Instance != weapon)
+                        continue;
+
+                    Inspect(source, item);
+                    return;
+                }
+            }
+        }
+
+        private void DetachFromInspected(AttachmentSlot slot)
+        {
+            if (!CanActOnInspectedItem || inspectedItem.Instance is not Weapon weapon)
+                return;
+
+            AttachmentStatus status = customizer.Detach(weapon, slot);
+            details?.SetFeedback(status == AttachmentStatus.Ready ? "Снято" : StatusMessage(status));
+            dirty = true;
+        }
+
+        private static string StatusMessage(AttachmentStatus status)
+        {
+            return status switch
+            {
+                AttachmentStatus.Ready => "Установлено",
+                AttachmentStatus.NoWeapon => "Нет подходящего оружия",
+                AttachmentStatus.AlreadyInstalled => "Уже установлено",
+                AttachmentStatus.Reloading => "Дождитесь перезарядки",
+                AttachmentStatus.NoSpace => "В рюкзаке нет места",
+                _ => "Не подходит к этому оружию"
+            };
         }
 
         private void UseItem(ItemInventory source, InventoryItem item)
         {
+            if (item.Definition is WeaponAttachmentDefinition)
+            {
+                AttachItem(source, item);
+                return;
+            }
+
             bool used = itemActions.Use(source, item);
             if (item != inspectedItem)
                 return;
@@ -263,6 +338,13 @@ namespace RUSH.UI.Inventory
                 return;
 
             Vector2Int cell = ToInventoryCell(grid, grid.ScreenToCell(pointer));
+            if (TryGetAttachTarget(grid, cell, out InventoryItem target))
+            {
+                bool valid = customizer.Check(drag.Item, (Weapon)target.Instance) == AttachmentStatus.Ready;
+                grid.ShowPreview(target.Position - new Vector2Int(0, grid.RowOffset), target.Size, valid);
+                return;
+            }
+
             var preview = drag.Evaluate(InventoryOf(grid), cell);
             grid.ShowPreview(preview.Position - new Vector2Int(0, grid.RowOffset), preview.Size, preview.Valid);
         }

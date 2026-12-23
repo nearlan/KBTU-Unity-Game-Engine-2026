@@ -1,4 +1,7 @@
+using System;
+using RUSH.Items.Definitions;
 using RUSH.Items.Inventory;
+using RUSH.Weapons;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -17,11 +20,15 @@ namespace RUSH.UI.Inventory
         [SerializeField] private TMP_Text feedback;
         [SerializeField] private Button useButton;
         [SerializeField] private Button dropButton;
+        [SerializeField] private TMP_Text useLabel;
+        [SerializeField] private WeaponAttachmentsView attachments;
 
-        public void Bind(UnityAction use, UnityAction drop)
+        public void Bind(UnityAction use, UnityAction drop, Action<AttachmentSlot> detach)
         {
             useButton.onClick.AddListener(use);
             dropButton.onClick.AddListener(drop);
+            if (attachments != null)
+                attachments.Bind(detach);
         }
 
         public void Show(InventoryItem item, Sprite sprite)
@@ -36,7 +43,13 @@ namespace RUSH.UI.Inventory
             icon.sprite = sprite;
             icon.enabled = sprite != null;
             quantity.text = item.Count > 1 ? $"×{item.Count}" : string.Empty;
-            useButton.gameObject.SetActive(item.Definition.IsUsable);
+
+            bool isAttachment = item.Definition is WeaponAttachmentDefinition;
+            useButton.gameObject.SetActive(item.Definition.IsUsable || isAttachment);
+            if (useLabel != null)
+                useLabel.text = isAttachment ? "Установить" : "Использовать";
+            if (attachments != null)
+                attachments.Show(item.Instance as Weapon);
         }
 
         public void SetFeedback(string message)

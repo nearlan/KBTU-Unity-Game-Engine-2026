@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cc42c8120b66164cb80ba9ca55fd111, type: 3}
+  m_Name: Laser
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponAttachmentDefinition
+  displayName: "\u041B\u0430\u0437\u0435\u0440\u043D\u044B\u0439 \u043F\u0440\u0438\u0446\u0435\u043B"
+  description: "\u041B\u044E\u0431\u043E\u0435 \u043E\u0440\u0443\u0436\u0438\u0435. \u041E\u0442\u0434\u0430\u0447\u0430 \u043E\u0442 \u0431\u0435\u0434\u0440\u0430 -25%, \u0440\u0430\u0437\u0431\u0440\u043E\u0441 \u0434\u0440\u043E\u0431\u0438 -15%."
+  icon: {fileID: 21300000, guid: cc3c6c63ddd85f443a0af54465612b49, type: 3}
+  maxStack: 1
+  size: {x: 1, y: 1}
+  worldPrefab: {fileID: 8819861435114644711, guid: 8c7199295d9fdcc40a6e8bc3449aef64, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}
+  slot: 3
+  view: {fileID: 1272869408526573485, guid: c6e6f272a2cedd14fb12e7dec2a5ca34, type: 3}
+  fits:
+  - weapon: {fileID: 11400000, guid: 2592b999fbda5774cbe2c803d64fbb99, type: 2}
+    scale: 1
+    fireClip: {fileID: 0}
+  - weapon: {fileID: 11400000, guid: a000daee59fc2404e992e6a0456734cb, type: 2}
+    scale: 0.75
+    fireClip: {fileID: 0}
+  - weapon: {fileID: 11400000, guid: dd43e3f110a42974cae2908295c10524, type: 2}
+    scale: 1
+    fireClip: {fileID: 0}
+  attachClip: {fileID: 8300000, guid: df4fe94187cd6db48acd51f0fa408c0d, type: 3}
+  detachClip: {fileID: 8300000, guid: 34becf59be30d1a4b95ff7cbab986b19, type: 3}
+  damageMultiplier: 1
+  spreadMultiplier: 0.85
+  recoilMultiplier: 1
+  hipRecoilMultiplier: 0.75
+  extraRounds: 0
+  hidesMuzzleFlash: 0
+  muzzleLength: 0
+  opticHeight: 0
+  aimFieldOfView: 50
+  armsFieldOfView: 60

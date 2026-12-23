@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cc42c8120b66164cb80ba9ca55fd111, type: 3}
+  m_Name: Magazine_AR
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponAttachmentDefinition
+  displayName: "\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0430"
+  description: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442. \u0423\u0432\u0435\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0439 \u043C\u0430\u0433\u0430\u0437\u0438\u043D: +15 \u043F\u0430\u0442\u0440\u043E\u043D\u043E\u0432."
+  icon: {fileID: 21300000, guid: 895dfb9530fad5643aa9ba5a68a6f353, type: 3}
+  maxStack: 1
+  size: {x: 1, y: 1}
+  worldPrefab: {fileID: 1747876628529586673, guid: abcfa9894a80a79429173b8d3ba9b7d4, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}
+  slot: 2
+  view: {fileID: 5304455026912673284, guid: 038fab66c19967741b0172b0ac6698a1, type: 3}
+  fits:
+  - weapon: {fileID: 11400000, guid: 2592b999fbda5774cbe2c803d64fbb99, type: 2}
+    scale: 1
+    fireClip: {fileID: 0}
+  attachClip: {fileID: 8300000, guid: 85c22c7545749cb47b3e3063fb814cf7, type: 3}
+  detachClip: {fileID: 8300000, guid: 34becf59be30d1a4b95ff7cbab986b19, type: 3}
+  damageMultiplier: 1
+  spreadMultiplier: 1
+  recoilMultiplier: 1
+  hipRecoilMultiplier: 1
+  extraRounds: 15
+  hidesMuzzleFlash: 0
+  muzzleLength: 0
+  opticHeight: 0
+  aimFieldOfView: 50
+  armsFieldOfView: 60

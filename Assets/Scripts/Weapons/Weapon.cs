@@ -3,11 +3,13 @@ using RUSH.Core.Interfaces;
 using RUSH.Core.Utilities;
 using RUSH.Effects;
 using RUSH.Items.Definitions;
+using RUSH.Weapons.Attachments;
 using UnityEngine;
 
 namespace RUSH.Weapons
 {
     [RequireComponent(typeof(Rigidbody))]
+    [RequireComponent(typeof(WeaponAttachments))]
     public class Weapon : MonoBehaviour
     {
         private static readonly int FireState = Animator.StringToHash("Fire");
@@ -63,31 +65,33 @@ namespace RUSH.Weapons
 
         private Rigidbody body;
         private Animator animator;
+        private WeaponAttachments attachments;
         private float lastShotTime = float.NegativeInfinity;
 
         public GameObject Owner { get; private set; }
         public bool IsEquipped => Owner != null;
         public RuntimeAnimatorController ArmsController => armsController;
-        public WeaponSounds Sounds => sounds;
-        public WeaponRecoil Recoil => recoil;
+        public WeaponAttachments Attachments => attachments != null ? attachments : attachments = GetComponent<WeaponAttachments>();
         public Sprite HudIcon => hudIcon;
         public WeaponItemDefinition ItemDefinition => itemDefinition;
 
         public int Ammunition { get; private set; }
-        public int MagazineSize => magazineSize;
+        public int MagazineSize => magazineSize + Attachments.ExtraRounds;
         public AmmoDefinition AmmoType => ammoType;
-        public int MissingRounds => magazineSize - Ammunition;
+        public int MissingRounds => MagazineSize - Ammunition;
         public bool ReloadsPerRound => reloadPerRound;
         public bool IsAutomatic => automatic;
         public bool IsReadyToFire => Time.time - lastShotTime >= 60f / roundsPerMinute;
         public bool HasAmmunition => Ammunition > 0;
-        public bool CanReload => Ammunition < magazineSize;
+        public bool CanReload => Ammunition < MagazineSize;
+
+        private float ShotDamage => damage * Attachments.DamageMultiplier;
 
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
             animator = GetComponent<Animator>();
-            Ammunition = magazineSize;
+            Ammunition = MagazineSize;
 
             if (!IsEquipped)
                 EnterWorldState();
@@ -105,6 +109,7 @@ namespace RUSH.Weapons
             transform.SetLocalPositionAndRotation(gripPosition, gripRotation);
             transform.localScale = Vector3.one;
             SetLayer(layer);
+            Attachments.SetHeld(true);
 
             if (animator != null)
             {
@@ -121,6 +126,7 @@ namespace RUSH.Weapons
             transform.SetParent(null, true);
             transform.SetPositionAndRotation(position, rotation);
             SetLayer(layer);
+            Attachments.SetHeld(false);
             EnterWorldState();
 
             if (ownerCollider != null)
@@ -139,7 +145,7 @@ namespace RUSH.Weapons
             Ammunition--;
             PlayAnimation(FireState);
 
-            if (muzzleFlash != null)
+            if (muzzleFlash != null && !Attachments.HidesMuzzleFlash)
                 muzzleFlash.Play();
 
             Transform ignored = Owner != null ? Owner.transform : transform;
@@ -169,7 +175,25 @@ namespace RUSH.Weapons
 
         public void FillAmmunition(int rounds)
         {
-            Ammunition = Mathf.Clamp(Ammunition + rounds, 0, magazineSize);
+            Ammunition = Mathf.Clamp(Ammunition + rounds, 0, MagazineSize);
+        }
+
+        public int TakeSurplusRounds()
+        {
+            int surplus = Mathf.Max(0, Ammunition - MagazineSize);
+            Ammunition -= surplus;
+            return surplus;
+        }
+
+        public AudioClip GetSound(WeaponSoundType type)
+        {
+            AudioClip attached = type == WeaponSoundType.Fire ? Attachments.FireClip : null;
+            return attached != null ? attached : sounds.Get(type);
+        }
+
+        public Vector2 EvaluateKick(bool aiming, bool crouching)
+        {
+            return recoil.EvaluateKick(aiming, crouching) * Attachments.RecoilMultiplier(aiming);
         }
 
         public void EjectCasing()
@@ -196,17 +220,18 @@ namespace RUSH.Weapons
 
         private Ray Scatter(Ray aimRay)
         {
-            if (spreadAngle <= 0f)
+            float spread = spreadAngle * Attachments.SpreadMultiplier;
+            if (spread <= 0f)
                 return aimRay;
 
-            Vector2 offset = Random.insideUnitCircle * Mathf.Tan(spreadAngle * Mathf.Deg2Rad);
+            Vector2 offset = Random.insideUnitCircle * Mathf.Tan(spread * Mathf.Deg2Rad);
             Vector3 direction = Quaternion.LookRotation(aimRay.direction) * new Vector3(offset.x, offset.y, 1f);
             return new Ray(aimRay.origin, direction.normalized);
         }
 
         private void HandleShootableHit(Ray aimRay, ShootableHit shot)
         {
-            shot.Target.ApplyHit(shot, new DamageInfo(damage, shot.Point, aimRay.direction, Owner));
+            shot.Target.ApplyHit(shot, new DamageInfo(ShotDamage, shot.Point, aimRay.direction, Owner));
 
             if (impactPrefab != null)
                 Instantiate(impactPrefab, shot.Point, Quaternion.LookRotation(shot.Normal));
@@ -215,7 +240,7 @@ namespace RUSH.Weapons
         private void HandleHit(Ray aimRay, RaycastHit hit)
         {
             IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
-            damageable?.TakeDamage(new DamageInfo(damage, hit.point, aimRay.direction, Owner));
+            damageable?.TakeDamage(new DamageInfo(ShotDamage, hit.point, aimRay.direction, Owner));
 
             if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
                 hit.rigidbody.AddForceAtPosition(aimRay.direction * impactForce, hit.point, ForceMode.Impulse);
