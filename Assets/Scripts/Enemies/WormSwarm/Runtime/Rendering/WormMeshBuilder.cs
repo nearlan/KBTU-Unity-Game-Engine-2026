@@ -180,13 +180,20 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Rendering
 
         public void Dispose()
         {
-            if (vertices.IsCreated) vertices.Dispose();
-            if (normals.IsCreated) normals.Dispose();
-            if (cosines.IsCreated) cosines.Dispose();
-            if (sines.IsCreated) sines.Dispose();
-            if (frameNormals.IsCreated) frameNormals.Dispose();
-            if (boundsMin.IsCreated) boundsMin.Dispose();
-            if (boundsMax.IsCreated) boundsMax.Dispose();
+            if (vertices.IsCreated)
+                vertices.Dispose();
+            if (normals.IsCreated)
+                normals.Dispose();
+            if (cosines.IsCreated)
+                cosines.Dispose();
+            if (sines.IsCreated)
+                sines.Dispose();
+            if (frameNormals.IsCreated)
+                frameNormals.Dispose();
+            if (boundsMin.IsCreated)
+                boundsMin.Dispose();
+            if (boundsMax.IsCreated)
+                boundsMax.Dispose();
         }
 
         [BurstCompile]

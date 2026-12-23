@@ -79,7 +79,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
                 {
                     queries++;
                     Vector3 direction = motion / distance;
-                    if (UnityEngine.Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit, distance, mask, QueryTriggerInteraction.Ignore)
+                    if (UnityEngine.Physics.SphereCast(start, radius * SweepRadiusScale, direction, out RaycastHit hit,
+                        distance, mask, QueryTriggerInteraction.Ignore)
                         && hit.distance > 0f && !IsIgnored(hit.collider))
                     {
                         Vector3 remaining = direction * (distance - hit.distance);
@@ -96,7 +97,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             using (OverlapMarker.Auto())
             {
                 queries++;
-                int count = UnityEngine.Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask, QueryTriggerInteraction.Ignore);
+                int count = UnityEngine.Physics.OverlapSphereNonAlloc(position, radius + ContactMargin, overlaps, mask,
+                    QueryTriggerInteraction.Ignore);
                 for (int c = 0; c < count; c++)
                 {
                     Collider other = overlaps[c];
@@ -111,7 +113,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
 
                     probe.radius = radius + ContactMargin;
                     Transform otherTransform = other.transform;
-                    if (UnityEngine.Physics.ComputePenetration(probe, position, Quaternion.identity, other, otherTransform.position, otherTransform.rotation,
+                    if (UnityEngine.Physics.ComputePenetration(probe, position, Quaternion.identity, other,
+                        otherTransform.position, otherTransform.rotation,
                             out Vector3 push, out float depth))
                     {
                         float penetration = depth - ContactMargin;
@@ -134,7 +137,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             Vector3 center = (min + max) * 0.5f;
             Vector3 halfExtents = (max - min) * 0.5f;
             int found;
-            while ((found = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, results, Quaternion.identity, mask, QueryTriggerInteraction.Ignore)) == results.Length)
+            while ((found = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, results, Quaternion.identity, mask,
+                QueryTriggerInteraction.Ignore)) == results.Length)
                 results = new Collider[results.Length * 2];
 
             int count = 0;
@@ -163,7 +167,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             return IgnoredRoot != null && other.transform.IsChildOf(IgnoredRoot);
         }
 
-        private static void ResolveTerrain(WormSimulation simulation, int point, TerrainCollider terrainCollider, ref Vector3 position, float radius)
+        private static void ResolveTerrain(WormSimulation simulation, int point, TerrainCollider terrainCollider,
+            ref Vector3 position, float radius)
         {
             Terrain terrain = terrainCollider.GetComponent<Terrain>();
             if (terrain == null || terrain.terrainData == null)

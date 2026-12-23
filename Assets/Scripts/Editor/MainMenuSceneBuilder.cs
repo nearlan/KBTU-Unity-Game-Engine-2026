@@ -80,7 +80,8 @@ namespace RUSH.Editor
 
         private static void BuildCanvas(AmbientAudio ambience)
         {
-            GameObject canvasObj = new("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            GameObject canvasObj = new("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
             Canvas canvas = canvasObj.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 0;
@@ -118,14 +119,16 @@ namespace RUSH.Editor
             buttonsLayout.childForceExpandWidth = true;
             buttonsLayout.childForceExpandHeight = false;
 
-            (Button continueBtn, TMP_Text continueHint) = CreateMenuButton("ContinueButton", "ПРОДОЛЖИТЬ", buttonsRoot, false, "Нет сохранений");
+            (Button continueBtn, TMP_Text continueHint) = CreateMenuButton("ContinueButton", "ПРОДОЛЖИТЬ", buttonsRoot,
+                false, "Нет сохранений");
             (Button newGameBtn, _) = CreateMenuButton("NewGameButton", "НОВАЯ ИГРА", buttonsRoot, true);
             (Button settingsBtn, _) = CreateMenuButton("SettingsButton", "НАСТРОЙКИ", buttonsRoot, false);
             (Button quitBtn, _) = CreateMenuButton("QuitButton", "ВЫХОД", buttonsRoot, false);
 
             MenuSettingsPanel settingsPanel = BuildSettingsPanel(root);
 
-            TMP_Text version = CreateText("VersionLabel", root, "RUSH · v0.1", "Body", 22f, MutedTextColor, TextAlignmentOptions.BottomRight);
+            TMP_Text version = CreateText("VersionLabel", root, "RUSH · v0.1", "Body", 22f, MutedTextColor,
+                TextAlignmentOptions.BottomRight);
             version.rectTransform.anchorMin = version.rectTransform.anchorMax = new Vector2(1f, 0f);
             version.rectTransform.pivot = new Vector2(1f, 0f);
             version.rectTransform.anchoredPosition = new Vector2(-48f, 34f);
@@ -170,7 +173,8 @@ namespace RUSH.Editor
             vignette.raycastTarget = false;
         }
 
-        private static (Button button, TMP_Text hint) CreateMenuButton(string name, string label, Transform parent, bool isPrimary, string hintText = null)
+        private static (Button button, TMP_Text hint) CreateMenuButton(string name, string label, Transform parent,
+            bool isPrimary, string hintText = null)
         {
             Image bg = CreateImage(name, parent, LoadHudSprite("Box_Medium_02"), isPrimary ? PrimaryButtonColor : ButtonColor, 2.2f);
             bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 68f;
@@ -197,7 +201,8 @@ namespace RUSH.Editor
             colors.fadeDuration = 0.1f;
             button.colors = colors;
 
-            TMP_Text text = CreateText("Label", bg.transform, label, "Bold", 30f, isPrimary ? AccentColor : TextColor, TextAlignmentOptions.MidlineLeft);
+            TMP_Text text = CreateText("Label", bg.transform, label, "Bold", 30f, isPrimary ? AccentColor : TextColor,
+                TextAlignmentOptions.MidlineLeft);
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = new Vector2(28f, 0f);
@@ -249,13 +254,15 @@ namespace RUSH.Editor
 
             Slider volumeSlider = CreateSlider("VolumeSlider", panel.transform, new Vector2(pad, -168f), new Vector2(contentWidth, 32f));
 
-            TMP_Text fsLabel = CreateText("FullscreenLabel", panel.transform, "ПОЛНЫЙ ЭКРАН", "Bold", 26f, TextColor, TextAlignmentOptions.Left);
+            TMP_Text fsLabel = CreateText("FullscreenLabel", panel.transform, "ПОЛНЫЙ ЭКРАН", "Bold", 26f, TextColor,
+                TextAlignmentOptions.Left);
             Place(fsLabel.rectTransform, new Vector2(pad, -234f), new Vector2(280f, 40f));
 
             TMP_Text fsValue = CreateText("FullscreenValue", panel.transform, "Вкл", "Bold", 24f, AccentColor, TextAlignmentOptions.Right);
             Place(fsValue.rectTransform, new Vector2(pad + contentWidth - 150f, -234f), new Vector2(90f, 40f));
 
-            Toggle fsToggle = CreateToggle("FullscreenToggle", panel.transform, new Vector2(pad + contentWidth - 42f, -234f), new Vector2(40f, 40f));
+            Toggle fsToggle = CreateToggle("FullscreenToggle", panel.transform, new Vector2(pad + contentWidth - 42f, -234f),
+                new Vector2(40f, 40f));
 
             Image closeBg = CreateImage("CloseButton", panel.transform, LoadHudSprite("Box_Medium_02"), ButtonColor, 2.2f);
             Place(closeBg.rectTransform, new Vector2(pad, -314f), new Vector2(contentWidth, 58f));
@@ -354,7 +361,8 @@ namespace RUSH.Editor
             return image;
         }
 
-        private static TMP_Text CreateText(string name, Transform parent, string text, string font, float size, Color color, TextAlignmentOptions alignment)
+        private static TMP_Text CreateText(string name, Transform parent, string text, string font, float size, Color color,
+            TextAlignmentOptions alignment)
         {
             RectTransform rect = CreateRect(name, parent);
             TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();

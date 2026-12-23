@@ -111,7 +111,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
             }
 
             WormSdfData data = ScriptableObject.CreateInstance<WormSdfData>();
-            data.Initialize(origin, voxel, chunkSize, counts, settings.MaxDistance, offsets, values.ToArray(), Time.realtimeSinceStartup - startTime);
+            data.Initialize(origin, voxel, chunkSize, counts, settings.MaxDistance, offsets, values.ToArray(),
+                Time.realtimeSinceStartup - startTime);
             return data;
         }
 
@@ -139,10 +140,12 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
             return !staticOnly || collider.gameObject.isStatic;
         }
 
-        private static void CollectColliders(Vector3 center, Vector3 halfExtents, BakeSettings settings, Collider[] buffer, List<Collider> result)
+        private static void CollectColliders(Vector3 center, Vector3 halfExtents, BakeSettings settings, Collider[] buffer,
+            List<Collider> result)
         {
             result.Clear();
-            int count = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, buffer, Quaternion.identity, settings.Mask, QueryTriggerInteraction.Ignore);
+            int count = UnityEngine.Physics.OverlapBoxNonAlloc(center, halfExtents, buffer, Quaternion.identity,
+                settings.Mask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 if (IsBakeable(buffer[i], settings.StaticOnly))
@@ -174,7 +177,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
         {
             probe.radius = ProbeRadius;
             Transform target = collider.transform;
-            if (!UnityEngine.Physics.ComputePenetration(probe, point, Quaternion.identity, collider, target.position, target.rotation, out _, out float depth))
+            if (!UnityEngine.Physics.ComputePenetration(probe, point, Quaternion.identity, collider, target.position,
+                target.rotation, out _, out float depth))
                 return 0f;
 
             return Mathf.Max(0f, depth - ProbeRadius);
@@ -203,7 +207,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics.Sdf
         {
             probe.radius = Mathf.Max(ProbeRadius, radius);
             Transform target = collider.transform;
-            return UnityEngine.Physics.ComputePenetration(probe, point, Quaternion.identity, collider, target.position, target.rotation, out _, out float depth)
+            return UnityEngine.Physics.ComputePenetration(probe, point, Quaternion.identity, collider, target.position,
+                target.rotation, out _, out float depth)
                    && depth > InsideEpsilon;
         }
 

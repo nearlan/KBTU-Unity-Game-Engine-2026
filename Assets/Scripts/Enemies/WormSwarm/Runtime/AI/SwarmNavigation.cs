@@ -143,7 +143,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
                     if (!NavMesh.SamplePosition(group.Destination, out NavMeshHit end, SampleDistance, areaMask))
                         continue;
 
-                    if (!NavMesh.CalculatePath(start.position, end.position, areaMask, group.Path) || group.Path.status == NavMeshPathStatus.PathInvalid)
+                    if (!NavMesh.CalculatePath(start.position, end.position, areaMask, group.Path) ||
+                        group.Path.status == NavMeshPathStatus.PathInvalid)
                         continue;
 
                     group.CornerCount = group.Path.GetCornersNonAlloc(group.Corners);

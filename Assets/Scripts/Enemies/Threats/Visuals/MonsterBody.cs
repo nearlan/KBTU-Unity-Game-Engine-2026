@@ -51,8 +51,8 @@ namespace RUSH.Enemies.Threats
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-        private static readonly Color HitColor = new(1f, .34f, .21f, 1f);
-        private const float FlashDuration = .14f;
+        private static readonly Color HitColor = new(1f, 0.34f, 0.21f, 1f);
+        private const float FlashDuration = 0.14f;
         private const float BoundsPadding = 1.2f;
         private readonly Dictionary<string, PartPose> parts = new();
         private readonly List<Surface> surfaces = new();
@@ -76,7 +76,9 @@ namespace RUSH.Enemies.Threats
 
         protected virtual void Awake()
         {
-            if (IsBuilt) return;
+            if (IsBuilt)
+                return;
+
             if (!fleshMaterial || !boneMaterial || !glowMaterial)
             {
                 Debug.LogError($"{name}: assign fleshMaterial, boneMaterial and glowMaterial.", this);
@@ -85,8 +87,8 @@ namespace RUSH.Enemies.Threats
             }
 
             sphere = MonsterMeshes.Sphere();
-            limb = MonsterMeshes.Limb(.54f);
-            spike = MonsterMeshes.Limb(.035f);
+            limb = MonsterMeshes.Limb(0.54f);
+            spike = MonsterMeshes.Limb(0.035f);
             plate = MonsterMeshes.Plate();
             VisualRoot = Joint("VisualRoot", transform, Vector3.zero);
             Build();
@@ -145,7 +147,9 @@ namespace RUSH.Enemies.Threats
         private int BoneIndex(Transform joint)
         {
             int index = bones.IndexOf(joint);
-            if (index >= 0) return index;
+            if (index >= 0)
+                return index;
+
             bones.Add(joint);
             return bones.Count - 1;
         }
@@ -153,8 +157,10 @@ namespace RUSH.Enemies.Threats
         private Surface SurfaceFor(Material material, Color tint)
         {
             foreach (Surface surface in surfaces)
+            {
                 if (surface.Source == material && surface.Tint == tint)
                     return surface;
+            }
 
             var added = new Surface(material, tint, material == glowMaterial);
             surfaces.Add(added);
@@ -197,7 +203,8 @@ namespace RUSH.Enemies.Threats
 
         internal void FollowRagdoll()
         {
-            if (skin) skin.updateWhenOffscreen = true;
+            if (skin)
+                skin.updateWhenOffscreen = true;
         }
 
         protected void Oval(Transform parent, Vector3 center, Vector3 radii,
@@ -231,7 +238,9 @@ namespace RUSH.Enemies.Threats
 
         public void Flash()
         {
-            if (!IsBuilt) return;
+            if (!IsBuilt)
+                return;
+
             flashRemaining = FlashDuration;
             Refresh(false);
         }
@@ -239,14 +248,19 @@ namespace RUSH.Enemies.Threats
         public void SetGlow(float intensity)
         {
             intensity = Mathf.Clamp(intensity, 0f, 12f);
-            if (Mathf.Abs(intensity - glowIntensity) < .001f) return;
+            if (Mathf.Abs(intensity - glowIntensity) < 0.001f)
+                return;
+
             glowIntensity = intensity;
-            if (IsBuilt) Refresh(true);
+            if (IsBuilt)
+                Refresh(true);
         }
 
         private void Update()
         {
-            if (flashRemaining <= 0f || Time.deltaTime <= 0f) return;
+            if (flashRemaining <= 0f || Time.deltaTime <= 0f)
+                return;
+
             flashRemaining = Mathf.Max(0f, flashRemaining - Time.deltaTime);
             Refresh(false);
         }
@@ -264,13 +278,14 @@ namespace RUSH.Enemies.Threats
                 }
 
                 if (!glowOnly)
-                    surface.Instance.SetColor(BaseColorId, Color.Lerp(surface.Tint, HitColor, flash * .92f));
+                    surface.Instance.SetColor(BaseColorId, Color.Lerp(surface.Tint, HitColor, flash * 0.92f));
             }
         }
 
         protected virtual void OnDestroy()
         {
-            if (skin) Release(skin.sharedMesh);
+            if (skin)
+                Release(skin.sharedMesh);
             foreach (Surface surface in surfaces)
                 Release(surface.Instance);
             surfaces.Clear();
@@ -279,8 +294,10 @@ namespace RUSH.Enemies.Threats
 
         private static void Release(Object asset)
         {
-            if (Application.isPlaying) Destroy(asset);
-            else DestroyImmediate(asset);
+            if (Application.isPlaying)
+                Destroy(asset);
+            else
+                DestroyImmediate(asset);
         }
     }
 }

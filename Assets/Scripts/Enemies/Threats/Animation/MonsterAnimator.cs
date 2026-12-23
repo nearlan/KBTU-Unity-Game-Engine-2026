@@ -46,7 +46,8 @@ namespace RUSH.Enemies.Threats
                 Quaternion rotation = Quaternion.SlerpUnclamped(start.Rotation, Rotation, weight);
                 part.SetLocalPositionAndRotation(position, rotation);
                 Vector3 scale = Vector3.LerpUnclamped(start.Scale, Scale, weight);
-                if (part.localScale != scale) part.localScale = scale;
+                if (part.localScale != scale)
+                    part.localScale = scale;
             }
         }
 
@@ -84,8 +85,8 @@ namespace RUSH.Enemies.Threats
                 Quaternion inverseParent = Quaternion.Inverse(parent.Rotation);
                 Vector3 target = inverseParent * (restAnkle + offset - parent.Position) - upper.Rest.Position;
                 float length = target.magnitude;
-                Vector3 axis = length > .0001f ? target / length : chain.normalized;
-                float distance = Mathf.Clamp(length, Mathf.Abs(a - b) + .0001f, a + b - .0001f);
+                Vector3 axis = length > 0.0001f ? target / length : chain.normalized;
+                float distance = Mathf.Clamp(length, Mathf.Abs(a - b) + 0.0001f, a + b - 0.0001f);
                 float along = (a * a - b * b + distance * distance) / (2f * distance);
                 float height = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
                 Vector3 bend = Quaternion.FromToRotation(chain, axis) * pole;
@@ -123,7 +124,7 @@ namespace RUSH.Enemies.Threats
         protected float Clock { get; private set; }
         protected float Cycle { get; private set; }
         protected float Glow { get; set; } = 1f;
-        protected float Hit => hitAge >= .2f ? 0f : Mathf.Sin(Mathf.PI * hitAge / .2f);
+        protected float Hit => hitAge >= 0.2f ? 0f : Mathf.Sin(Mathf.PI * hitAge / 0.2f);
         protected abstract float Cadence { get; }
         protected abstract void BindParts();
         protected abstract void Animate();
@@ -153,7 +154,7 @@ namespace RUSH.Enemies.Threats
             warningSource.priority = 64;
             warningClip = CreateWarning();
             initialized = true;
-            transitionDuration = .12f;
+            transitionDuration = 0.12f;
         }
 
         protected Joint Bind(string partName)
@@ -171,9 +172,11 @@ namespace RUSH.Enemies.Threats
 
         public void SetPhase(ThreatPhase phase, float duration)
         {
-            if (!initialized || currentPhase == ThreatPhase.Dead || currentPhase == phase) return;
+            if (!initialized || currentPhase == ThreatPhase.Dead || currentPhase == phase)
+                return;
 
-            for (int i = 0; i < joints.Count; i++) joints[i].Capture();
+            for (int i = 0; i < joints.Count; i++)
+                joints[i].Capture();
             previousGlow = body.GlowIntensity;
             currentPhase = phase;
             phaseAge = 0f;
@@ -182,43 +185,52 @@ namespace RUSH.Enemies.Threats
             phaseDuration = Mathf.Max(0f, duration);
             if (phase == ThreatPhase.Dead)
             {
-                phaseDuration = duration > 0f ? Mathf.Min(duration, .85f) : .75f;
+                phaseDuration = duration > 0f ? Mathf.Min(duration, 0.85f) : 0.75f;
                 speed = 0f;
                 hitAge = 1f;
             }
 
             float blend = phase switch
             {
-                ThreatPhase.Attack => .065f,
-                ThreatPhase.Windup => .12f,
-                ThreatPhase.Recover => .14f,
-                ThreatPhase.Stunned => .09f,
-                ThreatPhase.Dead => .1f,
-                _ => .14f
+                ThreatPhase.Attack => 0.065f,
+                ThreatPhase.Windup => 0.12f,
+                ThreatPhase.Recover => 0.14f,
+                ThreatPhase.Stunned => 0.09f,
+                ThreatPhase.Dead => 0.1f,
+                _ => 0.14f
             };
-            transitionDuration = phaseDuration > 0f ? Mathf.Min(blend, phaseDuration * .35f) : blend;
-            if (warningSource && warningSource.isActiveAndEnabled) warningSource.Stop();
+            transitionDuration = phaseDuration > 0f ? Mathf.Min(blend, phaseDuration * 0.35f) : blend;
+            if (warningSource && warningSource.isActiveAndEnabled)
+                warningSource.Stop();
             warningPaused = false;
             pendingWarning = phase == ThreatPhase.Windup;
-            if (pendingWarning && Time.timeScale > 0f) PlayWarning();
+            if (pendingWarning && Time.timeScale > 0f)
+                PlayWarning();
         }
 
         public void SetSpeed(float metersPerSecond)
         {
-            if (currentPhase == ThreatPhase.Dead) return;
+            if (currentPhase == ThreatPhase.Dead)
+                return;
+
             speed = Mathf.Clamp(metersPerSecond, 0f, 30f);
         }
 
         public void Flash()
         {
-            if (!initialized || currentPhase == ThreatPhase.Dead) return;
+            if (!initialized || currentPhase == ThreatPhase.Dead)
+                return;
+
             body.Flash();
-            if (currentPhase != ThreatPhase.Frozen) hitAge = 0f;
+            if (currentPhase != ThreatPhase.Frozen)
+                hitAge = 0f;
         }
 
         protected virtual void LateUpdate()
         {
-            if (!initialized || settled) return;
+            if (!initialized || settled)
+                return;
+
             float dt = Time.deltaTime;
             if (Time.timeScale <= 0f || dt <= 0f)
             {
@@ -227,21 +239,27 @@ namespace RUSH.Enemies.Threats
                     warningSource.Pause();
                     warningPaused = true;
                 }
+
                 return;
             }
 
-            if (currentPhase == ThreatPhase.Frozen) return;
+            if (currentPhase == ThreatPhase.Frozen)
+                return;
+
             if (warningPaused)
             {
                 warningSource.UnPause();
                 warningPaused = false;
             }
-            if (pendingWarning) PlayWarning();
+
+            if (pendingWarning)
+                PlayWarning();
             if (enteredFrame != Time.frameCount)
             {
                 phaseAge += dt;
                 transitionAge += dt;
             }
+
             Clock = Mathf.Repeat(Clock + dt, 3600f);
             if (currentPhase == ThreatPhase.Move || currentPhase == ThreatPhase.Attack)
                 Cycle = Mathf.Repeat(Cycle + Cadence * dt, 1f);
@@ -250,14 +268,19 @@ namespace RUSH.Enemies.Threats
             if (currentPhase == ThreatPhase.Dead)
             {
                 AnimateDeath(Progress);
-                Glow = 1f - Ease(0f, .65f, Progress);
+                Glow = 1f - Ease(0f, 0.65f, Progress);
             }
-            else Animate();
+            else
+            {
+                Animate();
+            }
 
             float weight = transitionDuration > 0f ? Ease(0f, transitionDuration, transitionAge) : 1f;
-            for (int i = 0; i < joints.Count; i++) joints[i].Apply(weight);
+            for (int i = 0; i < joints.Count; i++)
+                joints[i].Apply(weight);
             body.SetGlow(Mathf.Lerp(previousGlow, Glow, weight));
-            if (currentPhase == ThreatPhase.Dead && Progress >= 1f) settled = true;
+            if (currentPhase == ThreatPhase.Dead && Progress >= 1f)
+                settled = true;
         }
 
         protected static float Ease(float from, float to, float value)
@@ -269,11 +292,13 @@ namespace RUSH.Enemies.Threats
         protected static Vector3 Step(float cycle, float travel, float lift, float stance)
         {
             float t = Mathf.Repeat(cycle, 1f);
-            if (t < stance) return new Vector3(0f, 0f, (.5f - t / stance) * travel);
+            if (t < stance)
+                return new Vector3(0f, 0f, (0.5f - t / stance) * travel);
+
             float swing = (t - stance) / (1f - stance);
             float arc = Mathf.Sin(Mathf.PI * swing);
             float ratio = (1f - stance) / stance;
-            float reach = -.5f - ratio * swing + (1f + ratio) * Ease(0f, 1f, swing);
+            float reach = -0.5f - ratio * swing + (1f + ratio) * Ease(0f, 1f, swing);
             return new Vector3(0f, lift * arc * arc, travel * reach);
         }
 
@@ -288,38 +313,49 @@ namespace RUSH.Enemies.Threats
             {
                 float t = i / (float)rate;
                 float u = i / (float)(count - 1);
-                filteredNoise = .62f * filteredNoise + .38f * ((float)random.NextDouble() * 2f - 1f);
-                float fade = Ease(0f, .035f, u) * (1f - Ease(.69f, 1f, u));
-                samples[i] = Mathf.Clamp(WarningSample(t, u, filteredNoise) * fade, -.95f, .95f);
+                filteredNoise = 0.62f * filteredNoise + 0.38f * ((float)random.NextDouble() * 2f - 1f);
+                float fade = Ease(0f, 0.035f, u) * (1f - Ease(0.69f, 1f, u));
+                samples[i] = Mathf.Clamp(WarningSample(t, u, filteredNoise) * fade, -0.95f, 0.95f);
             }
 
             AudioClip clip = AudioClip.Create(GetType().Name + " Windup", count, 1, rate, false);
-            if (!clip) return null;
+            if (!clip)
+                return null;
+
             clip.hideFlags = HideFlags.DontSave;
-            if (clip.SetData(samples, 0)) return clip;
+            if (clip.SetData(samples, 0))
+                return clip;
+
             Destroy(clip);
             return null;
         }
 
         private void PlayWarning()
         {
-            if (!warningClip || !warningSource || !warningSource.isActiveAndEnabled) return;
-            warningSource.PlayOneShot(warningClip, .9f);
+            if (!warningClip || !warningSource || !warningSource.isActiveAndEnabled)
+                return;
+
+            warningSource.PlayOneShot(warningClip, 0.9f);
             pendingWarning = false;
         }
 
         protected virtual void OnDisable()
         {
-            if (warningSource && warningSource.isActiveAndEnabled) warningSource.Stop();
+            if (warningSource && warningSource.isActiveAndEnabled)
+                warningSource.Stop();
             warningPaused = false;
             pendingWarning = false;
         }
 
         protected virtual void OnDestroy()
         {
-            if (!warningClip) return;
-            if (Application.isPlaying) Destroy(warningClip);
-            else DestroyImmediate(warningClip);
+            if (!warningClip)
+                return;
+
+            if (Application.isPlaying)
+                Destroy(warningClip);
+            else
+                DestroyImmediate(warningClip);
             warningClip = null;
         }
     }

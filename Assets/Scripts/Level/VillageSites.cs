@@ -6,9 +6,9 @@ namespace RUSH.Level
 {
     internal sealed class VillageSites
     {
-        readonly WorldProfile p;
-        readonly Random random;
-        Transform group;
+        private readonly WorldProfile p;
+        private readonly Random random;
+        private Transform group;
 
         public VillageSites(WorldProfile profile, int seed)
         {
@@ -16,41 +16,44 @@ namespace RUSH.Level
             random = new Random(seed ^ 98267);
         }
 
-        GameObject Place(GameObject prefab, float x, float z, float yaw = 0, float scale = 1, bool woodland = true)
+        private GameObject Place(GameObject prefab, float x, float z, float yaw = 0, float scale = 1, bool woodland = true)
         {
-            var item = Object.Instantiate(prefab, group, false);
+            GameObject item = Object.Instantiate(prefab, group, false);
             item.name = prefab.name;
-            item.transform.localPosition = new Vector3(x, -.025f, z);
+            item.transform.localPosition = new Vector3(x, -0.025f, z);
             item.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             item.transform.localScale *= scale;
             if (woodland)
             {
                 item.GetComponent<MeshRenderer>().sharedMaterial = p.woodlandMaterial;
-                var bounds = item.GetComponent<MeshFilter>().sharedMesh.bounds;
+                Bounds bounds = item.GetComponent<MeshFilter>().sharedMesh.bounds;
                 var box = item.AddComponent<BoxCollider>();
                 box.center = bounds.center;
-                box.size = Vector3.Scale(bounds.size, new Vector3(.89f, 1, .89f));
+                box.size = Vector3.Scale(bounds.size, new Vector3(0.89f, 1, 0.89f));
             }
+
             return item;
         }
 
-        void Lamp(float x, float z, float yaw)
+        private void Lamp(float x, float z, float yaw)
         {
-            var post = Place(p.lamp, x, z, yaw);
+            GameObject post = Place(p.lamp, x, z, yaw);
             var light = new GameObject("Lantern glow").AddComponent<Light>();
             light.transform.SetParent(post.transform, false);
-            light.transform.localPosition = new Vector3(0, 2.12f, .48f);
+            light.transform.localPosition = new Vector3(0, 2.12f, 0.48f);
             light.type = LightType.Point;
             light.range = 10;
-            light.color = new Color(1, .46f, .18f);
+            light.color = new Color(1, 0.46f, 0.18f);
             light.intensity = 4;
             light.shadows = LightShadows.None;
         }
 
-        void Campfire(float x, float z)
+        private void Campfire(float x, float z)
         {
-            var fire = Place(p.campfire, x, z);
-            if (!p.campfireLoop || !Application.isPlaying) return;
+            GameObject fire = Place(p.campfire, x, z);
+            if (!p.campfireLoop || !Application.isPlaying)
+                return;
+
             var sound = fire.AddComponent<AudioSource>();
             sound.clip = p.campfireLoop;
             sound.volume = p.campfireVolume;
@@ -63,7 +66,7 @@ namespace RUSH.Level
             sound.Play();
         }
 
-        void Yard(int x, int z, bool workshop)
+        private void Yard(int x, int z, bool workshop)
         {
             float facing = -90 * x;
             Place(workshop ? p.shed : p.cottage, x * 13, z * 10, facing, workshop ? 1.65f : 1.55f);
@@ -72,23 +75,26 @@ namespace RUSH.Level
             Place(p.crate, x * 7.5f, z * 13, random.Next(-12, 12));
             Place(random.Next(2) == 0 ? p.cart : p.bench, x * 17, z * 5, facing + random.Next(-15, 15));
             for (int i = 0; i < 6; i++)
+            {
                 if (random.Next(5) != 0)
                     Place(p.fence, x * (7 + 2.3f * i), z * 18, random.Next(-4, 4));
+            }
+
             Lamp(x * 5, z * 6, facing);
         }
 
         public StageObjective StartArea(Transform root, CharacterController player)
         {
-            var supplies = p.supplies;
-            var car = Object.Instantiate(supplies.vehicle, root, false);
+            StageSupplies supplies = p.supplies;
+            GameObject car = Object.Instantiate(supplies.vehicle, root, false);
             car.name = supplies.vehicle.name;
-            car.transform.localPosition = new Vector3(3.35f, .015f, 3.25f);
+            car.transform.localPosition = new Vector3(3.35f, 0.015f, 3.25f);
             car.transform.localRotation = Quaternion.Euler(0, -15, 0);
             var body = car.AddComponent<BoxCollider>();
-            body.center = new Vector3(0, .89f, 0);
+            body.center = new Vector3(0, 0.89f, 0);
             body.size = new Vector3(2.16f, 1.78f, 4.35f);
 
-            var table = Object.Instantiate(supplies.workbench, root, false);
+            Items.Crafting.CraftingTable table = Object.Instantiate(supplies.workbench, root, false);
             table.transform.localPosition = new Vector3(-2.85f, 0, 2.65f);
             table.transform.localRotation = Quaternion.Euler(0, -48, 0);
             var stage = car.AddComponent<StageObjective>();
@@ -127,6 +133,7 @@ namespace RUSH.Level
                         Place(p.coffin, 4 + i * 1.45f, 5, random.Next(-6, 7), 1, false);
                         Place(p.fence, 1 + i * 2.3f, 8);
                     }
+
                     Place(p.coffin, -5, -5, 34, 1, false);
                     Lamp(-4, 4, 90);
                     break;

@@ -67,7 +67,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
         {
             Assert.AreEqual(data.MaxDistance, data.Sample(Area + new Vector3(2.8f, 1.8f, 2.8f)), 1e-4f);
             Assert.IsFalse(data.Contains(Area + new Vector3(50f, 0f, 0f)));
-            Assert.AreEqual(data.MaxDistance, data.Sample(Area + new Vector3(50f, 0f, 0f)), 1e-4f, "Positions outside the volume must not fail.");
+            Assert.AreEqual(data.MaxDistance, data.Sample(Area + new Vector3(50f, 0f, 0f)), 1e-4f,
+                "Positions outside the volume must not fail.");
         }
 
         [Test]

@@ -16,6 +16,7 @@ namespace RUSH.UI.Menus
         [SerializeField] private Button closeButton;
 
         public bool IsVisible => gameObject.activeSelf;
+
         public event System.Action Closed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

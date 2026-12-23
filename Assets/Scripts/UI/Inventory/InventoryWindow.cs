@@ -379,6 +379,7 @@ namespace RUSH.UI.Inventory
 
                 AddItemView(grid, item, item.Position - new Vector2Int(0, grid.RowOffset));
             }
+
             grid.EndItems();
         }
 
@@ -394,6 +395,7 @@ namespace RUSH.UI.Inventory
         {
             if (item.Definition.Icon != null)
                 return item.Definition.Icon;
+
             return item.Instance is Weapon weapon ? weapon.HudIcon : null;
         }
 

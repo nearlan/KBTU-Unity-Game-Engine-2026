@@ -40,7 +40,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Combat
 
                     for (int i = first; i <= last; i++)
                     {
-                        if (!IntersectSphere(origin, direction, positions[i], radii[i] * radiusScale, out float distance) || distance >= hitDistance)
+                        if (!IntersectSphere(origin, direction, positions[i], radii[i] * radiusScale, out float distance) ||
+                            distance >= hitDistance)
                             continue;
 
                         hitDistance = distance;

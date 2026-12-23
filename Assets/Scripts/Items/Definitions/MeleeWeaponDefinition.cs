@@ -15,7 +15,7 @@ namespace RUSH.Items.Definitions
         [SerializeField, Min(0f)] private float range = 1.75f;
         [SerializeField, Min(0f)] private float damage = 40f;
         [SerializeField, Min(0f)] private float sweepRadius = 0.35f;
-        [SerializeField, Min(0f)] private float attackInterval = .52f;
+        [SerializeField, Min(0f)] private float attackInterval = 0.52f;
         [SerializeField] private AudioClip targetClip;
         [SerializeField] private AudioClip surfaceClip;
 

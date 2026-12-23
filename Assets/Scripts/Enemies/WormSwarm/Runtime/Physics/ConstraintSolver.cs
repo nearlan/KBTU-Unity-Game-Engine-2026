@@ -19,7 +19,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
                 SolveMinimumDistance(positions, inverseMass, i, i + 2, bendRestLength, bendStiffness);
         }
 
-        public static void SolveDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b, float restLength, float stiffness)
+        public static void SolveDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b,
+            float restLength, float stiffness)
         {
             float3 delta = positions[b] - positions[a];
             float length = math.length(delta);
@@ -34,7 +35,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
             positions[b] -= delta * (weightB * correction);
         }
 
-        public static void SolveMinimumDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b, float minimumLength, float stiffness)
+        public static void SolveMinimumDistance(NativeArray<float3> positions, NativeArray<float> inverseMass, int a, int b,
+            float minimumLength, float stiffness)
         {
             if (math.lengthsq(positions[b] - positions[a]) >= minimumLength * minimumLength)
                 return;

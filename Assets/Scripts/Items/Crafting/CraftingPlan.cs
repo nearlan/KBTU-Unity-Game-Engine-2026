@@ -65,9 +65,9 @@ namespace RUSH.Items.Crafting
 
         private void ReserveJunk(InventoryItem item, JunkItemDefinition junk)
         {
-            var composition = ItemStack.Totals(junk.Components);
+            Dictionary<ItemDefinition, long> composition = ItemStack.Totals(junk.Components);
             long units = 0;
-            foreach (var component in composition)
+            foreach (KeyValuePair<ItemDefinition, long> component in composition)
             {
                 if (remaining.TryGetValue(component.Key, out long needed) && needed > 0)
                     units = Math.Max(units, (needed - 1) / component.Value + 1);
@@ -78,7 +78,7 @@ namespace RUSH.Items.Crafting
                 return;
 
             removed.Add(item, take);
-            foreach (var component in composition)
+            foreach (KeyValuePair<ItemDefinition, long> component in composition)
             {
                 if (component.Key is JunkItemDefinition)
                     continue;

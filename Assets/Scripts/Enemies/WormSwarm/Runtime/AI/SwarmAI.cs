@@ -108,7 +108,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
                     nextNavigationTime = time + settings.navigationUpdateInterval;
                     navigation.Cluster(simulation, settings.groupLinkDistance);
                     Vector3 main = navigation.Centroid(navigation.MainGroup);
-                    targetDetected = hasTarget && (Vector3.Distance(main, targetPosition) <= settings.detectionRadius || ClosestDistance <= settings.detectionRadius);
+                    targetDetected = hasTarget && (Vector3.Distance(main, targetPosition) <= settings.detectionRadius ||
+                        ClosestDistance <= settings.detectionRadius);
                     if (targetDetected)
                         LastKnownTarget = targetPosition;
 
@@ -250,9 +251,11 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
 
                     default:
                         Vector3 destination = navigation.GroupCount > 0 ? navigation.Destination(group) : targetPosition;
-                        Vector3 waypoint = settings.climbing || navigation.GroupCount == 0 ? destination : navigation.Waypoint(group, head, settings.waypointReachDistance);
+                        Vector3 waypoint = settings.climbing || navigation.GroupCount == 0 ? destination
+                            : navigation.Waypoint(group, head, settings.waypointReachDistance);
                         bool finalLeg = (waypoint - destination).sqrMagnitude < 0.01f;
-                        float spread = finalLeg ? Mathf.Clamp01(Vector3.Distance(head, destination) / (settings.formationSpread * 8f)) : CornerSpread;
+                        float spread = finalLeg ? Mathf.Clamp01(Vector3.Distance(head,
+                            destination) / (settings.formationSpread * 8f)) : CornerSpread;
                         worm.Target = waypoint + worm.FormationOffset * spread;
                         worm.SpeedMultiplier = State switch
                         {
@@ -362,11 +365,13 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
                     continue;
 
                 Vector3 center = simulation.BodyCenter(w);
-                if (!TryLeapVelocity(center, aim, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed, out _, out float time))
+                if (!TryLeapVelocity(center, aim, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed,
+                    out _, out float time))
                     continue;
 
                 Vector3 led = aim + lead * ((time + settings.leapWindup) * settings.leapLead);
-                if (!TryLeapVelocity(center, led, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed, out Vector3 velocity, out time))
+                if (!TryLeapVelocity(center, led, settings.gravity, settings.damping, settings.leapArcHeight, maxSpeed,
+                    out Vector3 velocity, out time))
                     continue;
 
                 if (IsLeapBlocked(head + up * LeapLaunchOffset, led))
@@ -395,7 +400,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.AI
         {
             Vector3 offset = to - from;
             float distance = offset.magnitude - (HasEngulfTarget ? EngulfRadius : 0f) - LeapClearance;
-            return distance > 0f && UnityEngine.Physics.Raycast(from, offset.normalized, distance, settings.environmentMask, QueryTriggerInteraction.Ignore);
+            return distance > 0f && UnityEngine.Physics.Raycast(from, offset.normalized, distance, settings.environmentMask,
+                QueryTriggerInteraction.Ignore);
         }
 
         private float DirectAttackRangeSquared

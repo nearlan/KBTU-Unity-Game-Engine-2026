@@ -107,7 +107,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
             return length > max && length > 1e-6f ? value * (max / length) : value;
         }
 
-        public static void MarkContact(NativeArray<byte> grounded, NativeArray<float3> normals, NativeArray<float3> walls, int point, float3 normal, byte kind)
+        public static void MarkContact(NativeArray<byte> grounded, NativeArray<float3> normals, NativeArray<float3> walls,
+            int point, float3 normal, byte kind)
         {
             byte current = grounded[point];
             if (current == 0 || normal.y > normals[point].y)
@@ -299,7 +300,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
         {
             int i = worm.FirstPoint + k;
             float3 tangent = k == 0 ? headTangent : SimulationMath.Normalized(Positions[i - 1] - Positions[i], headTangent);
-            float3 side = SimulationMath.Normalized(math.cross(tangent, c.Up), SimulationMath.Normalized(math.cross(tangent, new float3(1f, 0f, 0f)), new float3(0f, 0f, 1f)));
+            float3 side = SimulationMath.Normalized(math.cross(tangent, c.Up),
+                SimulationMath.Normalized(math.cross(tangent, new float3(1f, 0f, 0f)), new float3(0f, 0f, 1f)));
             float3 bend = math.cross(side, tangent);
             float omega = 2f * math.PI * worm.WiggleFrequency * StepConstants.LeapWiggleFrequencyScale;
             float phase = omega * c.Time + worm.Phase - k * c.WavePhasePerPoint;
@@ -353,7 +355,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
             float3 position = Positions[i];
             float3 previous = Previous[i];
             float dt = Constants.DeltaTime * scale;
-            VerletSolver.IntegratePoint(ref position, ref previous, Accelerations[i], dt * dt, math.pow(Constants.Keep, scale), Constants.MaxStep * scale);
+            VerletSolver.IntegratePoint(ref position, ref previous, Accelerations[i], dt * dt,
+                math.pow(Constants.Keep, scale), Constants.MaxStep * scale);
             Positions[i] = position;
             Previous[i] = previous;
         }
@@ -374,7 +377,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Jobs
             if (worm.Alive == 0 || worm.Scale <= 0f || worm.Scale < MinScale)
                 return;
 
-            ConstraintSolver.SolveWorm(Positions, InverseMass, worm.FirstPoint, worm.PointCount, worm.SegmentLength, worm.BendRestLength, BendingStiffness);
+            ConstraintSolver.SolveWorm(Positions, InverseMass, worm.FirstPoint, worm.PointCount, worm.SegmentLength,
+                worm.BendRestLength, BendingStiffness);
         }
     }
 

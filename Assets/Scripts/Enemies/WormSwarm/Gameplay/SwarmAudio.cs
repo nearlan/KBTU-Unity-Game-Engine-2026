@@ -137,7 +137,8 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
                 float size = Mathf.Sqrt(Mathf.Clamp01(count / (float)wormsForFullVolume));
                 target = crawlVolume * size * Mathf.Lerp(idleCrawlLevel, 1f, activity);
 
-                bool snap = source.volume <= SilentVolume || (source.transform.position - center).sqrMagnitude > SnapDistance * SnapDistance;
+                bool snap = source.volume <= SilentVolume ||
+                    (source.transform.position - center).sqrMagnitude > SnapDistance * SnapDistance;
                 source.transform.position = snap ? center : Vector3.Lerp(source.transform.position, center, blend);
             }
 

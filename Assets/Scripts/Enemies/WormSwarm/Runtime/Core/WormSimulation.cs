@@ -87,6 +87,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
         public bool IsDisposed => disposed;
 
         public WormData[] Worms { get; }
+
         public NativeArray<Vector3> Positions;
         public NativeArray<Vector3> Previous;
         public NativeArray<Vector3> ContactNormals;
@@ -111,6 +112,7 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
         public int ObstacleCount { get; private set; }
         public bool HasLodReference { get; set; }
         public Vector3 LodReference { get; set; }
+
         public SwarmStats Stats;
 
         public Vector3 Up
@@ -576,7 +578,8 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
                 if (WormCollisionsEnabled && rebuildNeighbors)
                 {
                     handle = Grid.ScheduleBuild(Points, Radii, PointWorm, PointActive, PointCount, Settings.gridCellSize, handle);
-                    handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointScale, PointCount, Settings.gridCellSize, Settings.PairMargin, handle);
+                    handle = Grid.ScheduleNeighbors(Points, Radii, PointWorm, PointScale, PointCount, Settings.gridCellSize,
+                        Settings.PairMargin, handle);
                     handle = Grid.ScheduleSumCounters(totals, PointCount, handle);
                 }
 

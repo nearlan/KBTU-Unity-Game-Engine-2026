@@ -19,7 +19,7 @@ namespace RUSH.Players.Animation
             visual.gameObject.layer = gameObject.layer;
             visual.SetParent(transform, false);
             visual.localRotation = Quaternion.Euler(item.HeldRotation);
-            var model = new GameObject("Model").transform;
+            Transform model = new GameObject("Model").transform;
             model.SetParent(visual, false);
             model.localScale = item.HeldModel.transform.localScale;
             CopyMeshes(item.HeldModel.transform, model);

@@ -85,7 +85,8 @@ namespace RUSH.Players.Interaction
         {
             if (!isActiveAndEnabled || inputBlocked || (IsCarrying && arms.CarryPose.IsLowering))
                 return null;
-            return PhysicsQuery.SphereCast(AimRay, pickupRadius, pickupRange, pickupMask, transform, out var hit)
+
+            return PhysicsQuery.SphereCast(AimRay, pickupRadius, pickupRange, pickupMask, transform, out RaycastHit hit)
                 ? hit.collider : null;
         }
 
@@ -226,7 +227,9 @@ namespace RUSH.Players.Interaction
             InventoryItem previous = stowed;
             stowed = null;
             if (previous != null && hands.Contains(previous))
+            {
                 Select(previous);
+            }
             else
             {
                 arms.SetWeapon(null);
@@ -243,7 +246,9 @@ namespace RUSH.Players.Interaction
             selected = item;
 
             if (CurrentWeapon != null)
+            {
                 Draw(CurrentWeapon, inspect);
+            }
             else
             {
                 ResetActionState();
@@ -285,6 +290,7 @@ namespace RUSH.Players.Interaction
             var melee = selected.Definition as MeleeWeaponDefinition;
             if (melee != null && Time.time < nextMeleeAttack)
                 return;
+
             if (melee == null && !selected.Definition.IsUsable)
                 return;
 
@@ -295,7 +301,9 @@ namespace RUSH.Players.Interaction
                     nextMeleeAttack = Time.time + melee.AttackInterval;
             }
             else if (melee == null)
+            {
                 itemActions.Use(hands, selected);
+            }
         }
 
         private void HandleHeldItemUsed()
@@ -310,12 +318,14 @@ namespace RUSH.Players.Interaction
                 if (InputBlocked)
                     return;
 
-                var impact = melee.Strike(AimRay, gameObject);
+                MeleeWeaponDefinition.Impact impact = melee.Strike(AimRay, gameObject);
                 if (impact != MeleeWeaponDefinition.Impact.Miss)
                     arms.PlayRebound(impact == MeleeWeaponDefinition.Impact.Target ? melee.TargetClip : melee.SurfaceClip);
             }
             else
+            {
                 itemActions.Use(hands, item);
+            }
         }
 
         public bool DropItem(Inventory source, InventoryItem item)
@@ -364,7 +374,8 @@ namespace RUSH.Players.Interaction
         {
             orderedHands.Clear();
             orderedHands.AddRange(hands.Items);
-            orderedHands.Sort((a, b) => a.Position.y != b.Position.y ? a.Position.y.CompareTo(b.Position.y) : a.Position.x.CompareTo(b.Position.x));
+            orderedHands.Sort((a, b) => a.Position.y != b.Position.y ? a.Position.y.CompareTo(b.Position.y)
+                : a.Position.x.CompareTo(b.Position.x));
             return orderedHands;
         }
 

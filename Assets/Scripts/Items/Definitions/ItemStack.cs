@@ -27,9 +27,11 @@ namespace RUSH.Items.Definitions
             {
                 if (stack.IsEmpty)
                     continue;
+
                 totals.TryGetValue(stack.Definition, out long previous);
                 totals[stack.Definition] = previous + stack.Count;
             }
+
             return totals;
         }
     }

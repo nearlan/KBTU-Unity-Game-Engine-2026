@@ -1,4 +1,4 @@
-﻿using RUSH.Core.Interfaces;
+using RUSH.Core.Interfaces;
 using RUSH.Core.Utilities;
 using RUSH.Players.Interaction;
 using UnityEngine;
@@ -8,19 +8,19 @@ namespace RUSH.Items
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class LargeItem : MonoBehaviour, IInteractable
     {
-        private const float ReleaseDistance = .68f;
+        private const float ReleaseDistance = 0.68f;
         private static readonly float[] AlternateAngles = { 45f, -45f, 90f, -90f };
 
         [SerializeField] private Transform leftGrip;
         [SerializeField] private Transform rightGrip;
-        [SerializeField] private Vector3 carryOffset = new(0f, -.23f, .54f);
+        [SerializeField] private Vector3 carryOffset = new(0f, -0.23f, 0.54f);
 
         private Rigidbody body;
         private BoxCollider volume;
         private Renderer[] visuals;
         private int[] layers;
 
-        private Vector3 HalfSize => Vector3.Scale(volume.size, transform.lossyScale) * .5f;
+        private Vector3 HalfSize => Vector3.Scale(volume.size, transform.lossyScale) * 0.5f;
 
         public Transform LeftGrip => leftGrip;
         public Transform RightGrip => rightGrip;
@@ -61,16 +61,16 @@ namespace RUSH.Items
         public float Clearance(Vector3 origin, Quaternion rotation, Vector3 direction, float range, Transform player)
         {
             return PhysicsQuery.BoxCast(origin, HalfSize, rotation, direction, range, player, out RaycastHit hit)
-                ? Mathf.Max(0f, hit.distance - .015f)
+                ? Mathf.Max(0f, hit.distance - 0.015f)
                 : range;
         }
 
         public void Release(Transform player, float height)
         {
-            Vector3 origin = player.position + Vector3.up * Mathf.Max(HalfSize.y + .05f, height - .68f);
+            Vector3 origin = player.position + Vector3.up * Mathf.Max(HalfSize.y + 0.05f, height - 0.68f);
             Quaternion rotation = player.rotation;
             float distance = Clearance(origin, rotation, player.forward, ReleaseDistance, player);
-            float minimum = HalfSize.z + .34f;
+            float minimum = HalfSize.z + 0.34f;
             foreach (float angle in AlternateAngles)
             {
                 if (distance >= minimum)

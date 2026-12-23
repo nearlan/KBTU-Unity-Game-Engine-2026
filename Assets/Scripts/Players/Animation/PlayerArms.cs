@@ -94,7 +94,8 @@ namespace RUSH.Players.Animation
         {
             if (!holdingItem)
                 return false;
-            animator.CrossFadeInFixedTime(ItemUseState, .07f, 0, 0f);
+
+            animator.CrossFadeInFixedTime(ItemUseState, 0.07f, 0, 0f);
             return true;
         }
 
@@ -103,7 +104,7 @@ namespace RUSH.Players.Animation
         public void PlayRebound(AudioClip clip)
         {
             PlayClip(clip);
-            animator.CrossFadeInFixedTime(ReboundState, .035f, 0, 0f);
+            animator.CrossFadeInFixedTime(ReboundState, 0.035f, 0, 0f);
         }
 
         public void UpdateLocomotion(float movement, bool running, bool aiming)
@@ -122,6 +123,7 @@ namespace RUSH.Players.Animation
             animator.SetBool(RunningParameter, running);
             if (holdingItem)
                 return;
+
             animator.SetFloat(AimingParameter, aiming ? 1f : 0f, aimingDamping, deltaTime);
             animator.SetBool(AimParameter, aiming);
         }

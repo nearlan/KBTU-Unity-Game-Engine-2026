@@ -122,18 +122,30 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
 
         public void Dispose()
         {
-            if (bucketStart.IsCreated) bucketStart.Dispose();
-            if (cursor.IsCreated) cursor.Dispose();
-            if (entries.IsCreated) entries.Dispose();
-            if (pointBucket.IsCreated) pointBucket.Dispose();
-            if (pointCell.IsCreated) pointCell.Dispose();
-            if (sortedPoints.IsCreated) sortedPoints.Dispose();
-            if (sortedCells.IsCreated) sortedCells.Dispose();
-            if (sortedWorms.IsCreated) sortedWorms.Dispose();
-            if (neighbors.IsCreated) neighbors.Dispose();
-            if (neighborCounts.IsCreated) neighborCounts.Dispose();
-            if (checks.IsCreated) checks.Dispose();
-            if (overflow.IsCreated) overflow.Dispose();
+            if (bucketStart.IsCreated)
+                bucketStart.Dispose();
+            if (cursor.IsCreated)
+                cursor.Dispose();
+            if (entries.IsCreated)
+                entries.Dispose();
+            if (pointBucket.IsCreated)
+                pointBucket.Dispose();
+            if (pointCell.IsCreated)
+                pointCell.Dispose();
+            if (sortedPoints.IsCreated)
+                sortedPoints.Dispose();
+            if (sortedCells.IsCreated)
+                sortedCells.Dispose();
+            if (sortedWorms.IsCreated)
+                sortedWorms.Dispose();
+            if (neighbors.IsCreated)
+                neighbors.Dispose();
+            if (neighborCounts.IsCreated)
+                neighborCounts.Dispose();
+            if (checks.IsCreated)
+                checks.Dispose();
+            if (overflow.IsCreated)
+                overflow.Dispose();
         }
 
         [BurstCompile]
@@ -234,35 +246,39 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Physics
                     int baseIndex = i * NeighborsPerPoint;
 
                     for (int x = -1; x <= 1; x++)
-                    for (int y = -1; y <= 1; y++)
-                    for (int z = -1; z <= 1; z++)
                     {
-                        int3 visit = cell + new int3(x, y, z);
-                        int bucket = Hash(visit, Mask);
-                        int end = BucketStart[bucket + 1];
-                        for (int e = BucketStart[bucket]; e < end; e++)
+                        for (int y = -1; y <= 1; y++)
                         {
-                            if (math.any(SortedCells[e] != visit))
-                                continue;
-
-                            int j = Entries[e];
-                            if (j == i || SortedWorms[e] == worm && math.abs(j - i) <= ExcludedNeighbors)
-                                continue;
-
-                            tested++;
-                            float4 other = SortedPoints[e];
-                            float reach = radius + other.w;
-                            if (math.lengthsq(other.xyz - position) >= reach * reach)
-                                continue;
-
-                            if (count == NeighborsPerPoint)
+                            for (int z = -1; z <= 1; z++)
                             {
-                                dropped++;
-                                continue;
-                            }
+                                int3 visit = cell + new int3(x, y, z);
+                                int bucket = Hash(visit, Mask);
+                                int end = BucketStart[bucket + 1];
+                                for (int e = BucketStart[bucket]; e < end; e++)
+                                {
+                                    if (math.any(SortedCells[e] != visit))
+                                        continue;
 
-                            Neighbors[baseIndex + count] = j;
-                            count++;
+                                    int j = Entries[e];
+                                    if (j == i || SortedWorms[e] == worm && math.abs(j - i) <= ExcludedNeighbors)
+                                        continue;
+
+                                    tested++;
+                                    float4 other = SortedPoints[e];
+                                    float reach = radius + other.w;
+                                    if (math.lengthsq(other.xyz - position) >= reach * reach)
+                                        continue;
+
+                                    if (count == NeighborsPerPoint)
+                                    {
+                                        dropped++;
+                                        continue;
+                                    }
+
+                                    Neighbors[baseIndex + count] = j;
+                                    count++;
+                                }
+                            }
                         }
                     }
                 }

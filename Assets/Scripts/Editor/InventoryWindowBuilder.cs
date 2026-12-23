@@ -97,7 +97,8 @@ namespace RUSH.Editor
             float slotTop = ContentTop - 45f;
             for (int i = 0; i < handGrids.Length; i++)
             {
-                TMP_Text slotTitle = CreateText($"Hands{i}Label", panel.transform, HandTitles[i], "Bold", 26f, AccentColor, TextAlignmentOptions.Left);
+                TMP_Text slotTitle = CreateText($"Hands{i}Label", panel.transform, HandTitles[i], "Bold", 26f, AccentColor,
+                    TextAlignmentOptions.Left);
                 Place(slotTitle.rectTransform, new Vector2(Margin, -slotTop), new Vector2(slotWidth, 36f));
 
                 handGrids[i] = CreateGrid($"Hands_{i}", panel.transform, InventoryGridKind.Hands, i, HandColumns, 1, itemTemplate);
@@ -107,10 +108,12 @@ namespace RUSH.Editor
             }
 
             float gridLeft = Margin + slotWidth + ColumnGap;
-            TMP_Text backpackLabel = CreateText("BackpackLabel", panel.transform, "РЮКЗАК", "Bold", 26f, AccentColor, TextAlignmentOptions.Left);
+            TMP_Text backpackLabel = CreateText("BackpackLabel", panel.transform, "РЮКЗАК", "Bold", 26f, AccentColor,
+                TextAlignmentOptions.Left);
             Place(backpackLabel.rectTransform, new Vector2(gridLeft, -(ContentTop - 45f)), new Vector2(gridWidth, 36f));
 
-            InventoryGridView backpack = CreateGrid("Backpack", panel.transform, InventoryGridKind.Backpack, 0, inventory.Columns, inventory.Rows, itemTemplate);
+            InventoryGridView backpack = CreateGrid("Backpack", panel.transform, InventoryGridKind.Backpack, 0,
+                inventory.Columns, inventory.Rows, itemTemplate);
             Place((RectTransform)backpack.transform, new Vector2(gridLeft, -(ContentTop - 5f)), new Vector2(gridWidth, gridHeight));
 
             InventoryItemView ghost = CreateItemView("DragGhost", window);
@@ -229,9 +232,9 @@ namespace RUSH.Editor
             button.targetGraphic = image;
             ColorBlock colors = button.colors;
             colors.colorMultiplier = 1.1f;
-            colors.normalColor = new Color(.91f, .91f, .91f);
+            colors.normalColor = new Color(0.91f, 0.91f, 0.91f);
             colors.highlightedColor = Color.white;
-            colors.pressedColor = new Color(.72f, .72f, .72f);
+            colors.pressedColor = new Color(0.72f, 0.72f, 0.72f);
             button.colors = colors;
             TMP_Text text = CreateText("Label", image.transform, label, "Bold", 25f, textColor, TextAlignmentOptions.Center);
             Stretch(text.rectTransform, 4f);
@@ -333,7 +336,8 @@ namespace RUSH.Editor
             return image;
         }
 
-        private static TMP_Text CreateText(string name, Transform parent, string text, string font, float size, Color color, TextAlignmentOptions alignment)
+        private static TMP_Text CreateText(string name, Transform parent, string text, string font, float size, Color color,
+            TextAlignmentOptions alignment)
         {
             RectTransform rect = CreateRect(name, parent);
             TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
@@ -385,6 +389,7 @@ namespace RUSH.Editor
             T component = root.GetComponent<T>();
             if (component == null)
                 throw new System.InvalidOperationException($"{typeof(T).Name} not found on {root.name}");
+
             return component;
         }
 

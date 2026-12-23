@@ -65,8 +65,11 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
             created.Add(data);
             float[,] heights = new float[resolution, resolution];
             for (int z = 0; z < resolution; z++)
-            for (int x = 0; x < resolution; x++)
-                heights[z, x] = Mathf.PerlinNoise(x * 0.17f, z * 0.13f);
+            {
+                for (int x = 0; x < resolution; x++)
+                    heights[z, x] = Mathf.PerlinNoise(x * 0.17f, z * 0.13f);
+            }
+
             data.SetHeights(0, 0, heights);
             GameObject body = Terrain.CreateTerrainGameObject(data);
             created.Add(body);
@@ -122,7 +125,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
             System.Random random = new(19);
             for (int i = 0; i < simulation.PointCount; i++)
             {
-                Vector3 offset = new((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f);
+                Vector3 offset = new((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f,
+                    (float)random.NextDouble() - 0.5f);
                 simulation.Positions[i] = Origin + offset * 3f;
                 simulation.Previous[i] = simulation.Positions[i];
             }

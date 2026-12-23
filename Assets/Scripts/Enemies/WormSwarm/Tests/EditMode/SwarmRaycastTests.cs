@@ -32,7 +32,8 @@ namespace RUSH.Enemies.WormSwarm.Tests.EditMode
             Vector3 origin = target + Vector3.up * 5f;
             Ray ray = new(origin, Vector3.down);
 
-            bool hit = SwarmRaycaster.Raycast(simulation, ray, 100f, 1f, out int worm, out int point, out float distance, out Vector3 normal);
+            bool hit = SwarmRaycaster.Raycast(simulation, ray, 100f, 1f, out int worm, out int point, out float distance,
+                out Vector3 normal);
 
             Assert.IsTrue(hit);
             Assert.AreEqual(5f - simulation.Radii[point], distance, 0.05f);

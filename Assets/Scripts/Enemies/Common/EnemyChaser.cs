@@ -126,7 +126,8 @@ namespace RUSH.Enemies.Common
 
             StartChase();
 
-            foreach (var other in Active)
+            foreach (EnemyChaser other in Active)
+            {
                 if (other != this && !other.IsChasing && other.target == target
                     && (other.transform.position - transform.position).sqrMagnitude < alertRadius * alertRadius)
                 {
@@ -134,6 +135,7 @@ namespace RUSH.Enemies.Common
                     other.lastKnownPosition = lastKnownPosition;
                     other.StartChase();
                 }
+            }
         }
 
         private void StartChase()
@@ -174,7 +176,7 @@ namespace RUSH.Enemies.Common
             Vector2 offset = Random.insideUnitCircle * wanderRadius;
             Vector3 point = wanderCenter + new Vector3(offset.x, 0f, offset.y);
 
-            if (NavMesh.SamplePosition(point, out var hit, 3f, NavMesh.AllAreas) && agent.SetDestination(hit.position))
+            if (NavMesh.SamplePosition(point, out NavMeshHit hit, 3f, NavMesh.AllAreas) && agent.SetDestination(hit.position))
                 waiting = false;
         }
 
@@ -209,7 +211,8 @@ namespace RUSH.Enemies.Common
 
         private bool HasLineOfSight(Vector3 eye, Vector3 direction, float distance)
         {
-            int count = Physics.RaycastNonAlloc(eye, direction, SightHits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(eye, direction, SightHits, distance, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;
             Transform blocker = null;
 

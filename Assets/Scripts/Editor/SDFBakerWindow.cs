@@ -69,7 +69,8 @@ namespace RUSH.Editor
                         SceneView.RepaintAll();
                     }
 
-                    GUILayout.Label(volume.Data != null ? $"{volume.Data.StoredChunks}/{volume.Data.TotalChunks} chunks" : "not baked", GUILayout.Width(130f));
+                    GUILayout.Label(volume.Data != null ? $"{volume.Data.StoredChunks}/{volume.Data.TotalChunks} chunks"
+                        : "not baked", GUILayout.Width(130f));
                 }
             }
 
@@ -119,7 +120,8 @@ namespace RUSH.Editor
             if (data != null)
             {
                 EditorGUILayout.LabelField("Stored chunks", $"{data.StoredChunks} of {data.TotalChunks}");
-                EditorGUILayout.LabelField("Stored voxels", $"{data.StoredVoxels:N0} ({data.StoredVoxels / 1024f:0} KB on disk, {data.MemoryBytes / 1024f:0} KB in memory)");
+                EditorGUILayout.LabelField("Stored voxels",
+                    $"{data.StoredVoxels:N0} ({data.StoredVoxels / 1024f:0} KB on disk, {data.MemoryBytes / 1024f:0} KB in memory)");
                 EditorGUILayout.LabelField("Bake time", $"{data.BakeSeconds:0.00} s");
             }
 
@@ -273,7 +275,8 @@ namespace RUSH.Editor
             {
                 for (int attempt = 0; attempt < ValidationSamples * 20 && tested < ValidationSamples; attempt++)
                 {
-                    Vector3 point = bounds.min + Vector3.Scale(bounds.size, new Vector3((float)random.NextDouble(), (float)random.NextDouble(), (float)random.NextDouble()));
+                    Vector3 point = bounds.min + Vector3.Scale(bounds.size,
+                        new Vector3((float)random.NextDouble(), (float)random.NextDouble(), (float)random.NextDouble()));
                     int count = Physics.OverlapSphereNonAlloc(point, data.MaxDistance, buffer, volume.Mask, QueryTriggerInteraction.Ignore);
                     colliders.Clear();
                     for (int i = 0; i < count; i++)
@@ -329,7 +332,8 @@ namespace RUSH.Editor
             string scenePath = volume.gameObject.scene.path;
             string folder = string.IsNullOrEmpty(scenePath)
                 ? "Assets/Data/Enemies/WormSwarm"
-                : Path.Combine(Path.GetDirectoryName(scenePath) ?? "Assets", Path.GetFileNameWithoutExtension(scenePath)).Replace('\\', '/');
+                : Path.Combine(Path.GetDirectoryName(scenePath) ?? "Assets",
+                Path.GetFileNameWithoutExtension(scenePath)).Replace('\\', '/');
 
             if (!AssetDatabase.IsValidFolder(folder))
             {

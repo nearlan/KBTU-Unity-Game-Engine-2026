@@ -106,7 +106,8 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
             ReleaseSimulation();
             Transform ignored = target != null ? target.root : null;
             environment = new EnvironmentCollisionSolver(settings.environmentMask, ignored, transform);
-            dynamicEnvironment = settings.dynamicObstacleMask != 0 ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored, transform) : null;
+            dynamicEnvironment = settings.dynamicObstacleMask != 0
+                ? new EnvironmentCollisionSolver(settings.dynamicObstacleMask, ignored, transform) : null;
             Simulation = new WormSimulation(settings, wormCount, pointsPerWorm)
             {
                 Environment = CreateStaticEnvironment(),
