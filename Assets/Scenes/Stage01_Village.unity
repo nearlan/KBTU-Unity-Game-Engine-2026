@@ -616,6 +616,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2007291586}
   - component: {fileID: 2007291585}
+  - component: {fileID: 2007291587}
   m_Layer: 0
   m_Name: World Generator
   m_TagString: Untagged
@@ -645,6 +646,19 @@ MonoBehaviour:
   rocks: 1
   vegetation: 1
   keepClear: []
+--- !u!114 &2007291587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2007291584}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af16c90ce1ac4ab5a2ea25bef136500b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Saving.StageSave
+  catalog: {fileID: 11400000, guid: 7ba0ffdde881403ab524230973918acf, type: 2}
 --- !u!4 &2007291586
 Transform:
   m_ObjectHideFlags: 0

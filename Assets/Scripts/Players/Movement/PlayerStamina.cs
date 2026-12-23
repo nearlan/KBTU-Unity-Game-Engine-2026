@@ -56,6 +56,12 @@ namespace RUSH.Players.Movement
             return true;
         }
 
+        internal void Restore(float amount, bool exhausted)
+        {
+            Current = Mathf.Clamp(amount, 0f, maxStamina);
+            IsExhausted = exhausted || Current <= 0f;
+        }
+
         private void Spend(float amount)
         {
             if (amount <= 0f)

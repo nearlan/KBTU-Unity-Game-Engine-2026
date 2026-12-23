@@ -1,4 +1,5 @@
 using RUSH.Core.Combat;
+using RUSH.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -70,7 +71,7 @@ namespace RUSH.UI.Menus
         {
             isGameOver = true;
             labelTimer = labelDelay;
-            float survivedSeconds = Time.timeSinceLevelLoad;
+            float survivedSeconds = StageSave.ElapsedTime;
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

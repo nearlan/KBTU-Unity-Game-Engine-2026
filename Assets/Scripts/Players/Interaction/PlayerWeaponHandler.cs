@@ -61,6 +61,7 @@ namespace RUSH.Players.Interaction
 
         public Inventory Hands => hands;
         public InventoryItem SelectedItem => selected;
+        public InventoryItem ActiveItem => IsCarrying ? stowed : selected;
         public Weapon CurrentWeapon => selected?.Instance as Weapon;
         public bool IsCarrying => carried is not null;
         public LargeItem CarriedItem => carried;
@@ -471,6 +472,12 @@ namespace RUSH.Players.Interaction
 
             Attach(weapon);
             inventory.TryAddAt(definition, weapon, position, rotated);
+        }
+
+        internal bool RestoreWeapon(Weapon weapon, Inventory target, Vector2Int position, bool rotated)
+        {
+            Attach(weapon);
+            return target.TryAddAt(weapon.ItemDefinition, weapon, position, rotated);
         }
 
         private void Attach(Weapon weapon)

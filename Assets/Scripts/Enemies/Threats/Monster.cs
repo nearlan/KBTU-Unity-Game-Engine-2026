@@ -115,6 +115,13 @@ namespace RUSH.Enemies.Threats
             aware = false;
         }
 
+        internal void Place(Vector3 position, float yaw)
+        {
+            Agent.Warp(position);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            previousPosition = transform.position;
+        }
+
         public void Damage(float amount)
         {
             TakeDamage(new DamageInfo(amount, transform.position + Vector3.up, -transform.forward, null));

@@ -2,6 +2,7 @@ using RUSH.Core.Combat;
 using RUSH.Players;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
+using RUSH.Saving;
 using RUSH.UI.Crafting;
 using RUSH.UI.Inventory;
 using TMPro;
@@ -48,6 +49,7 @@ namespace RUSH.UI.Menus
         private Button resumeButton;
         private Button settingsButton;
         private TMP_Text saveBadgeText;
+        private TMP_Text saveLabel;
         private Slider volumeSlider;
         private TMP_Text volumeValueLabel;
         private Toggle fullscreenToggle;
@@ -183,7 +185,7 @@ namespace RUSH.UI.Menus
             Cursor.visible = true;
 
             if (survivalTimeLabel != null)
-                survivalTimeLabel.text = $"ВРЕМЯ ВЫЖИВАНИЯ  {FormatSurvivalTime(Time.timeSinceLevelLoad)}";
+                survivalTimeLabel.text = $"ВРЕМЯ ВЫЖИВАНИЯ  {FormatSurvivalTime(StageSave.ElapsedTime)}";
 
             RefreshSaveButtonState();
             canvasRoot.SetActive(true);
@@ -218,9 +220,9 @@ namespace RUSH.UI.Menus
             }
         }
 
-        private bool CanSave()
+        private static bool CanSave()
         {
-            return false;
+            return StageSave.Current != null && StageSave.Current.CanSave;
         }
 
         private void HandleSaveClicked()
@@ -228,6 +230,16 @@ namespace RUSH.UI.Menus
             if (!CanSave())
                 return;
 
+            ShowSaveBadge(StageSave.Current.Save() ? "СОХРАНЕНО" : "ОШИБКА");
+        }
+
+        private void ShowSaveBadge(string text)
+        {
+            if (saveBadgeText == null)
+                return;
+
+            saveBadgeText.text = text;
+            saveBadgeText.gameObject.SetActive(true);
         }
 
         private void HandleSettingsClicked()
@@ -342,8 +354,13 @@ namespace RUSH.UI.Menus
             if (bg != null)
                 bg.color = canSave ? ButtonColor : DisabledButtonColor;
 
-            if (saveBadgeText != null)
-                saveBadgeText.gameObject.SetActive(!canSave);
+            if (saveLabel != null)
+                saveLabel.color = canSave ? TextColor : MutedTextColor;
+
+            if (canSave && saveBadgeText != null)
+                saveBadgeText.gameObject.SetActive(false);
+            else
+                ShowSaveBadge("НЕДОСТУПНО");
         }
 
         private void SyncSettingsControls()
@@ -481,7 +498,8 @@ namespace RUSH.UI.Menus
             resumeButton = CreateButton("ResumeButton", "ПРОДОЛЖИТЬ", listRect, true, null, out _);
             resumeButton.onClick.AddListener(Resume);
 
-            saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", listRect, false, "СКОРО", out saveBadgeText);
+            saveButton = CreateButton("SaveButton", "СОХРАНИТЬ", listRect, false, "НЕДОСТУПНО", out saveBadgeText);
+            saveLabel = saveButton.transform.Find("Label").GetComponent<TMP_Text>();
             saveButton.onClick.AddListener(HandleSaveClicked);
 
             settingsButton = CreateButton("SettingsButton", "НАСТРОЙКИ", listRect, false, null, out _);
