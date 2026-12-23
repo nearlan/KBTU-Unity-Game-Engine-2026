@@ -1,3 +1,4 @@
+using RUSH.Items.Definitions;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
 using UnityEngine;
@@ -28,7 +29,7 @@ namespace RUSH.UI.HUD
         private bool ShouldBeVisible =>
             weaponHandler != null
             && weaponHandler.isActiveAndEnabled
-            && weaponHandler.CurrentWeapon != null
+            && (weaponHandler.CurrentWeapon != null || weaponHandler.SelectedItem?.Definition is MeleeWeaponDefinition)
             && !(hideWhileAiming && weaponHandler.IsAiming);
 
         private void Awake()

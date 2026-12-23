@@ -62,6 +62,8 @@ namespace RUSH.Players.Movement
             boostUntil = Time.time + duration;
         }
 
+        public float BoostMultiplier => sprintMultiplier;
+        public float BoostRemaining => Mathf.Max(0f, boostUntil - Time.time);
         public bool SprintBlocked { get; set; }
         public bool InputBlocked { get; set; }
         public bool IsAiming { get; set; }

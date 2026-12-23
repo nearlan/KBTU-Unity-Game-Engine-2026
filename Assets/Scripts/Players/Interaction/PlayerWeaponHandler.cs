@@ -299,7 +299,10 @@ namespace RUSH.Players.Interaction
                 return;
 
             if (item.Definition is MeleeWeaponDefinition melee)
-                melee.Strike(AimRay, gameObject);
+            {
+                if (!InputBlocked)
+                    melee.Strike(AimRay, gameObject);
+            }
             else
                 itemActions.Use(hands, item);
         }

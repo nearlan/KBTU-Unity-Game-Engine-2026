@@ -88,6 +88,8 @@ namespace RUSH.Saving
                     stamina = stamina.Current,
                     exhausted = stamina.IsExhausted,
                     crouching = movement.IsCrouching,
+                    boostMultiplier = movement.BoostMultiplier,
+                    boostRemaining = movement.BoostRemaining,
                     backpack = CaptureItems(backpack),
                     hands = CaptureItems(weapons.Hands),
                     activeItem = IndexOf(weapons.Hands.Items, weapons.ActiveItem)
@@ -278,6 +280,7 @@ namespace RUSH.Saving
             controller.enabled = false;
             player.transform.position = data.position;
             movement.RestoreCrouch(data.crouching);
+            movement.BoostSprint(data.boostMultiplier, data.boostRemaining);
             controller.enabled = wasEnabled;
 
             look.SetView(data.yaw, data.pitch);
