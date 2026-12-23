@@ -7,7 +7,7 @@ namespace RUSH.Saving
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public string scene;
@@ -17,7 +17,7 @@ namespace RUSH.Saving
         public PlayerData player = new();
         public List<EntityData> zombies = new();
         public List<EntityData> monsters = new();
-        public List<int> swarms = new();
+        public List<SwarmData> swarms = new();
         public List<FuelData> fuel = new();
         public List<PickupData> pickups = new();
         public List<DroppedWeaponData> droppedWeapons = new();
@@ -31,6 +31,8 @@ namespace RUSH.Saving
         public float pitch;
         public float health;
         public float stamina;
+        public bool exhausted;
+        public bool crouching;
         public List<ItemData> backpack = new();
         public List<ItemData> hands = new();
         public int activeItem = -1;
@@ -53,6 +55,13 @@ namespace RUSH.Saving
         public Vector3 position;
         public float yaw;
         public float health;
+    }
+
+    [Serializable]
+    public sealed class SwarmData
+    {
+        public List<float> health = new();
+        public List<Vector3> points = new();
     }
 
     [Serializable]

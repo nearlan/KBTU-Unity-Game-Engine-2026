@@ -26,6 +26,7 @@ namespace RUSH.Saving
         private Player player;
         private PlayerLook look;
         private PlayerStamina stamina;
+        private PlayerMovement movement;
         private PlayerWeaponHandler weapons;
         private Inventory backpack;
         private float previousTime;
@@ -44,6 +45,7 @@ namespace RUSH.Saving
             player = world.player.GetComponent<Player>();
             look = player.GetComponent<PlayerLook>();
             stamina = player.GetComponent<PlayerStamina>();
+            movement = player.GetComponent<PlayerMovement>();
             weapons = player.GetComponent<PlayerWeaponHandler>();
             backpack = player.GetComponent<PlayerItemActions>().Inventory;
         }
@@ -84,6 +86,8 @@ namespace RUSH.Saving
                     pitch = look.Pitch,
                     health = player.CurrentHealth,
                     stamina = stamina.Current,
+                    exhausted = stamina.IsExhausted,
+                    crouching = movement.IsCrouching,
                     backpack = CaptureItems(backpack),
                     hands = CaptureItems(weapons.Hands),
                     activeItem = IndexOf(weapons.Hands.Items, weapons.ActiveItem)
@@ -95,7 +99,7 @@ namespace RUSH.Saving
             foreach (Monster monster in world.Monsters)
                 data.monsters.Add(CaptureEntity(monster));
             foreach (WormSwarmController swarm in world.Swarms)
-                data.swarms.Add(swarm != null && swarm.IsSpawned ? swarm.Health.AliveCount : 0);
+                data.swarms.Add(CaptureSwarm(swarm));
 
             foreach (LargeItem can in world.Objective.Fuel)
             {
@@ -174,6 +178,14 @@ namespace RUSH.Saving
             };
         }
 
+        private static SwarmData CaptureSwarm(WormSwarmController swarm)
+        {
+            var data = new SwarmData();
+            if (swarm != null && swarm.IsSpawned && !swarm.IsDead)
+                swarm.Simulation.Capture(data.health, data.points);
+            return data;
+        }
+
         private bool IsKnown(ItemDefinition definition)
         {
             if (catalog.Contains(definition))
@@ -226,10 +238,11 @@ namespace RUSH.Saving
             for (int i = 0; i < world.Swarms.Count && i < data.swarms.Count; i++)
             {
                 WormSwarmController swarm = world.Swarms[i];
-                if (data.swarms[i] <= 0)
+                SwarmData saved = data.swarms[i];
+                if (saved.points.Count == 0)
                     Discard(swarm);
-                else if (data.swarms[i] < swarm.Settings.wormCount)
-                    swarm.Spawn(data.swarms[i], swarm.Settings.pointsPerWorm);
+                else if (!swarm.Restore(saved.health, saved.points))
+                    Debug.LogWarning($"[StageSave] Could not restore '{swarm.name}'.", this);
             }
         }
 
@@ -264,11 +277,12 @@ namespace RUSH.Saving
             bool wasEnabled = controller.enabled;
             controller.enabled = false;
             player.transform.position = data.position;
+            movement.RestoreCrouch(data.crouching);
             controller.enabled = wasEnabled;
 
             look.SetView(data.yaw, data.pitch);
             player.RestoreHealth(data.health);
-            stamina.Restore(data.stamina);
+            stamina.Restore(data.stamina, data.exhausted);
 
             ClearItems(weapons.Hands);
             ClearItems(backpack);
