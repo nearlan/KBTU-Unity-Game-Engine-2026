@@ -141,6 +141,16 @@ namespace RUSH.Enemies.WormSwarm.Gameplay
                 ShootableRegistry.Register(hitDetection);
         }
 
+        public bool Restore(IReadOnlyList<float> health, IReadOnlyList<Vector3> points)
+        {
+            Spawn(settings.wormCount, settings.pointsPerWorm);
+            if (Simulation == null || !Simulation.Restore(health, points))
+                return false;
+
+            meshRenderer.MarkTopologyDirty();
+            return true;
+        }
+
         private void OnEnable()
         {
             if (hitDetection != null)

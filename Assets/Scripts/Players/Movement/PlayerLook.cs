@@ -31,6 +31,8 @@ namespace RUSH.Players.Movement
         private float recoilReturnCooldown;
         private bool inputBlocked;
 
+        public float Pitch => pitch;
+
         public bool InputBlocked
         {
             get => inputBlocked;
@@ -78,6 +80,13 @@ namespace RUSH.Players.Movement
         public void SetAiming(bool aiming)
         {
             isAiming = aiming;
+        }
+
+        internal void SetView(float yaw, float newPitch)
+        {
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            pitch = Mathf.Clamp(newPitch, pitchLimits.x, pitchLimits.y);
+            pitchPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         public void AddRecoil(Vector2 kick)

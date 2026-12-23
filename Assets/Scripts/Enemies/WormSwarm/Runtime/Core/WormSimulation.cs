@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RUSH.Enemies.WormSwarm.Runtime.Jobs;
 using RUSH.Enemies.WormSwarm.Runtime.Physics;
 using RUSH.Enemies.WormSwarm.Runtime.Rendering;
@@ -261,6 +262,56 @@ namespace RUSH.Enemies.WormSwarm.Runtime.Core
             }
 
             AliveCount--;
+            return true;
+        }
+
+        public void Capture(List<float> health, List<Vector3> points)
+        {
+            foreach (WormData worm in Worms)
+            {
+                health.Add(worm.Alive ? worm.Health : 0f);
+                if (!worm.Alive)
+                    continue;
+
+                for (int i = worm.FirstPoint; i < worm.FirstPoint + worm.PointCount; i++)
+                    points.Add(Positions[i]);
+            }
+        }
+
+        public bool Restore(IReadOnlyList<float> health, IReadOnlyList<Vector3> points)
+        {
+            int alive = 0;
+            foreach (float value in health)
+            {
+                if (value > 0f)
+                    alive++;
+            }
+
+            if (health.Count != WormCount || points.Count != alive * PointsPerWorm)
+                return false;
+
+            int next = 0;
+            for (int w = 0; w < WormCount; w++)
+            {
+                if (health[w] <= 0f)
+                {
+                    Kill(w);
+                    continue;
+                }
+
+                ref WormData worm = ref Worms[w];
+                worm.Health = health[w];
+                worm.ProgressAnchor = points[next];
+                for (int i = worm.FirstPoint; i < worm.FirstPoint + worm.PointCount; i++)
+                {
+                    Positions[i] = points[next];
+                    Previous[i] = points[next];
+                    next++;
+                }
+
+                WormDirty[w] = 1;
+            }
+
             return true;
         }
 

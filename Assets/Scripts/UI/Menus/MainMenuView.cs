@@ -1,4 +1,5 @@
 using System.Collections;
+using RUSH.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -64,6 +65,7 @@ namespace RUSH.UI.Menus
 
         private void Start()
         {
+            SaveSystem.ClearPending();
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -107,15 +109,21 @@ namespace RUSH.UI.Menus
 
         private static bool HasSaveData()
         {
-            return false;
+            return SaveSystem.TryRead(out _);
         }
 
         private void HandleContinueClicked()
         {
-            if (isTransitioning || !HasSaveData())
+            if (isTransitioning)
                 return;
 
-            StartCoroutine(LoadGameplaySceneRoutine());
+            if (!SaveSystem.TryRead(out SaveData save))
+            {
+                RefreshContinueButton();
+                return;
+            }
+
+            StartCoroutine(LoadGameplaySceneRoutine(save.scene, save));
         }
 
         private void HandleNewGameClicked()
@@ -123,7 +131,7 @@ namespace RUSH.UI.Menus
             if (isTransitioning)
                 return;
 
-            StartCoroutine(LoadGameplaySceneRoutine());
+            StartCoroutine(LoadGameplaySceneRoutine(gameplaySceneName, null));
         }
 
         private void RestoreSettingsFocus()
@@ -152,16 +160,16 @@ namespace RUSH.UI.Menus
 #endif
         }
 
-        private IEnumerator LoadGameplaySceneRoutine()
+        private IEnumerator LoadGameplaySceneRoutine(string sceneName, SaveData save)
         {
             isTransitioning = true;
 
             if (settingsPanel != null)
                 settingsPanel.Hide();
 
-            if (!Application.CanStreamedLevelBeLoaded(gameplaySceneName))
+            if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
-                Debug.LogError($"[MainMenuView] Scene '{gameplaySceneName}' is not in Build Settings.");
+                Debug.LogError($"[MainMenuView] Scene '{sceneName}' is not in Build Settings.");
                 isTransitioning = false;
                 yield break;
             }
@@ -170,7 +178,8 @@ namespace RUSH.UI.Menus
                 yield return FadeRoutine(fadeOverlay.alpha, 1f);
 
             yield return null;
-            SceneManager.LoadScene(gameplaySceneName, LoadSceneMode.Single);
+            SaveSystem.RequestLoad(save);
+            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
         }
 
         private IEnumerator FadeRoutine(float from, float to)

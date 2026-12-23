@@ -149,6 +149,13 @@ namespace RUSH.Players.Movement
             }
         }
 
+        internal void RestoreCrouch(bool crouching)
+        {
+            wantsCrouch = crouching;
+            IsCrouching = crouching;
+            ApplyHeight(crouching ? crouchHeight : standingHeight);
+        }
+
         private void RemoveDestroyedSlowSources()
         {
             for (int i = slowSources.Count - 1; i >= 0; i--)

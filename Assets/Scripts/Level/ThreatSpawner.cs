@@ -31,7 +31,8 @@ namespace RUSH.Level
         readonly List<Vector3> reserve = new();
         readonly List<Vector3> anchors = new();
         readonly List<ThreatKeepOut> occupied = new();
-        readonly List<IThreat> monsters = new();
+        readonly List<Monster> monsters = new();
+        readonly List<WormSwarmController> swarms = new();
         readonly List<Vector3> positions = new();
         readonly List<string> skipReasons = new();
 
@@ -45,6 +46,8 @@ namespace RUSH.Level
         }
 
         public IReadOnlyList<Vector3> Positions => positions;
+        public IReadOnlyList<Monster> Monsters => monsters;
+        public IReadOnlyList<WormSwarmController> Swarms => swarms;
         public IReadOnlyList<string> SkipReasons => skipReasons;
 
         public static List<WormSwarmController> ActiveSwarms()
@@ -60,7 +63,7 @@ namespace RUSH.Level
         {
             int count = 0;
             foreach (var monster in monsters)
-                if (monster is MonoBehaviour body && body && monster.Kind == kind && !monster.IsDead)
+                if (monster && monster.Kind == kind && !monster.IsDead)
                     count++;
             return count;
         }
@@ -173,7 +176,8 @@ namespace RUSH.Level
                 Quaternion facing = Quaternion.Euler(0, random.Next(360), 0);
                 var instance = Object.Instantiate(settings.prefab, position, facing, parent);
                 instance.name = $"{kind} {i + 1}";
-                if (instance.TryGetComponent(out IThreat monster)) monsters.Add(monster);
+                if (instance.TryGetComponent(out Monster monster)) monsters.Add(monster);
+                if (instance.TryGetComponent(out WormSwarmController swarm)) swarms.Add(swarm);
                 positions.Add(position);
                 occupied.Add(new ThreatKeepOut(position, settings.threatDistance));
             }
