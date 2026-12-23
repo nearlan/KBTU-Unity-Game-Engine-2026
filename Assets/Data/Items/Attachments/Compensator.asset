@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Compensator
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponAttachmentDefinition
   displayName: "\u0414\u0443\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u043C\u043E\u0437"
-  description: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442 \u0438 \u043F\u0438\u0441\u0442\u043E\u043B\u0435\u0442. \u041E\u0442\u0434\u0430\u0447\u0430 -35%."
+  description: "\u0413\u0430\u0441\u0438\u0442 \u043E\u0442\u0434\u0430\u0447\u0443. \u0414\u043B\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0430 \u0438 \u043F\u0438\u0441\u0442\u043E\u043B\u0435\u0442\u0430."
   icon: {fileID: 21300000, guid: ce01a81da9516cd4fb6b753318c50627, type: 3}
   maxStack: 1
   size: {x: 1, y: 1}

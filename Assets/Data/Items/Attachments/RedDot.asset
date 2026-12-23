@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RedDot
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponAttachmentDefinition
   displayName: "\u041A\u043E\u043B\u043B\u0438\u043C\u0430\u0442\u043E\u0440"
-  description: "\u041B\u044E\u0431\u043E\u0435 \u043E\u0440\u0443\u0436\u0438\u0435. \u041E\u0442\u043A\u0440\u044B\u0442\u044B\u0439 \u043E\u0431\u0437\u043E\u0440 \u0438 \u0442\u043E\u0447\u043D\u0430\u044F \u043A\u0440\u0430\u0441\u043D\u0430\u044F \u043C\u0430\u0440\u043A\u0430."
+  description: "\u042F\u0440\u043A\u0430\u044F \u043C\u0430\u0440\u043A\u0430 \u0438 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0439 \u043E\u0431\u0437\u043E\u0440."
   icon: {fileID: 21300000, guid: 179aaf75d5719824da10cf55d79651d0, type: 3}
   maxStack: 1
   size: {x: 1, y: 1}

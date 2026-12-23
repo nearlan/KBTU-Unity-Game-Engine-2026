@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: Cloth
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.ItemDefinition
   displayName: "\u0422\u043A\u0430\u043D\u044C"
-  description: "\u0421\u043B\u043E\u0436\u0435\u043D\u043D\u044B\u0435 \u043B\u043E\u0441\u043A\u0443\u0442\u044B \u0434\u043B\u044F \u043A\u0440\u0430\u0444\u0442\u0430."
+  description: 
   icon: {fileID: 21300000, guid: debfe57df5735fc4186c8bb46758a6a7, type: 3}
   maxStack: 20
   size: {x: 1, y: 1}
   worldPrefab: {fileID: 3792907997061275658, guid: baf4f665488bbaf44ab00524250836f8, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}

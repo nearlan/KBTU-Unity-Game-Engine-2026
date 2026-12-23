@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Overdrive
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.EnergyDrinkDefinition
   displayName: "\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A \xAB\u0420\u0430\u0437\u0433\u043E\u043D\xBB"
-  description: "\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0441\u043F\u0440\u0438\u043D\u0442\u0430 +30% \u043D\u0430 30 \u0441\u0435\u043A\u0443\u043D\u0434. \u041F\u043E\u0432\u0442\u043E\u0440\u043D\u044B\u0439 \u043F\u0440\u0438\u0451\u043C \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u0442 \u0432\u0440\u0435\u043C\u044F."
+  description: "\u0423\u0441\u043A\u043E\u0440\u044F\u0435\u0442 \u0431\u0435\u0433 \u043D\u0430 30 \u0441\u0435\u043A\u0443\u043D\u0434."
   icon: {fileID: 21300000, guid: 05321230932d50d4488c31979af6e6d9, type: 3}
   maxStack: 3
   size: {x: 1, y: 1}
