@@ -98,7 +98,6 @@ namespace RUSH.Players.Animation
             return true;
         }
 
-        // Called by the tab opening and hammer swing animation events.
         private void OnItemSound(AudioClip clip) => PlayClip(clip);
 
         public void PlayRebound(AudioClip clip)
