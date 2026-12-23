@@ -26,6 +26,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2592b999fbda5774cbe2c803d64fbb99, type: 2}
   - {fileID: 11400000, guid: a000daee59fc2404e992e6a0456734cb, type: 2}
   - {fileID: 11400000, guid: dd43e3f110a42974cae2908295c10524, type: 2}
+  - {fileID: 11400000, guid: 78ac57f838831b94a8fd7f3dd322bdee, type: 2}
+  - {fileID: 11400000, guid: aed0493439deccc44979aa6f36a574e7, type: 2}
+  - {fileID: 11400000, guid: be4a5dee2f37d4645b31f7e60e93ef73, type: 2}
+  - {fileID: 11400000, guid: aaf863fedca038047a67542e72723645, type: 2}
+  - {fileID: 11400000, guid: 40023a743db824c4bbd276dc0f8e1582, type: 2}
   weapons:
   - {fileID: 3614577700253664027, guid: 3bd6a1ea04170c346a37cf52b86a7c4d, type: 3}
   - {fileID: 7006111102865475090, guid: a29024d1a75295b4790901ac03695c72, type: 3}

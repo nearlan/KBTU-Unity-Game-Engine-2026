@@ -17,6 +17,7 @@ namespace RUSH.Level
             [Min(0)] public int siteWeight;
             [Min(0)] public int forestWeight;
             [Min(1)] public int maxStack;
+            public bool guaranteed;
         }
 
         [Header("Starting area")]

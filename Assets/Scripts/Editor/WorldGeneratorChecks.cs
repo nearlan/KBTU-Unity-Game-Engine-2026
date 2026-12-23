@@ -111,6 +111,9 @@ namespace RUSH.Editor
             }
 
             var pickups = world.Ground.transform.parent.GetComponentsInChildren<ItemPickup>();
+            foreach (var drop in config.materials)
+                if (drop.guaranteed && !Array.Exists(pickups, pickup => pickup.Definition == drop.item))
+                    throw new InvalidOperationException($"Missing guaranteed supply {drop.item} for seed {world.ActiveSeed}.");
             int nearSites = 0;
             foreach (var pickup in pickups)
             {

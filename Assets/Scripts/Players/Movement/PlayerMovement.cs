@@ -53,6 +53,14 @@ namespace RUSH.Players.Movement
         private Vector3 standingCenter;
         private float standingViewHeight;
         private bool wantsCrouch;
+        private float sprintMultiplier;
+        private float boostUntil;
+
+        public void BoostSprint(float multiplier, float duration)
+        {
+            sprintMultiplier = multiplier;
+            boostUntil = Time.time + duration;
+        }
 
         public bool SprintBlocked { get; set; }
         public bool InputBlocked { get; set; }
@@ -169,7 +177,7 @@ namespace RUSH.Players.Movement
         private float GetCurrentSpeed()
         {
             if (IsSprinting)
-                return sprintSpeed;
+                return Time.time < boostUntil ? sprintSpeed * sprintMultiplier : sprintSpeed;
 
             float speed = IsAiming ? aimSpeed : walkSpeed;
             return IsCrouching ? Mathf.Min(speed, crouchSpeed) : speed;

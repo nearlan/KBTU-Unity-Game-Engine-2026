@@ -16,6 +16,7 @@ namespace RUSH.Items.Definitions
         [SerializeField] private GameObject heldModel;
         [SerializeField] private Vector3 heldRotation;
         [SerializeField] private Vector3 heldOffset;
+        [SerializeField] private AnimatorOverrideController heldController;
 
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public string Description => description;
@@ -26,6 +27,7 @@ namespace RUSH.Items.Definitions
         public GameObject HeldModel => heldModel != null ? heldModel : worldPrefab != null ? worldPrefab.gameObject : null;
         public Vector3 HeldRotation => heldRotation;
         public Vector3 HeldOffset => heldOffset;
+        public AnimatorOverrideController HeldController => heldController;
 
         public virtual bool IsUsable => false;
 

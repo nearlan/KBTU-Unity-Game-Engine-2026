@@ -84,7 +84,7 @@ namespace RUSH.Players.Animation
             if (!holdingItem)
                 return;
 
-            animator.runtimeAnimatorController = itemController;
+            animator.runtimeAnimatorController = item.HeldController != null ? item.HeldController : itemController;
             animator.Rebind();
             animator.Play(ItemEquipState, 0, 0f);
         }

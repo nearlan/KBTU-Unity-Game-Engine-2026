@@ -40,6 +40,9 @@ namespace RUSH.Level
             var forest = Group("Forest materials");
             int count = random.Next(settings.minPickups, Math.Max(settings.minPickups, settings.maxPickups) + 1);
             int siteCount = Mathf.RoundToInt(count * settings.siteFraction);
+            var guaranteed = Array.FindAll(settings.materials, entry => entry.guaranteed);
+            if (guaranteed.Length > count)
+                throw new InvalidOperationException("More guaranteed supplies than pickup locations.");
             for (int i = 0; i < count; i++)
             {
                 bool nearSite = i < siteCount;
@@ -50,7 +53,7 @@ namespace RUSH.Level
                     Vector2 point = nearSite ? AroundSite(random, site) : OutsideSites(i % 2 == 0);
                     if (!nearSite && plan.SiteDistance(point) < 3) continue;
                     if (!TryGround(point, random, out var ground, out var rotation)) continue;
-                    var entry = Choose(nearSite);
+                    var entry = i < guaranteed.Length ? guaranteed[i] : Choose(nearSite);
                     int amount = random.Next(1, Mathf.Clamp(entry.maxStack, 1, entry.item.MaxStack) + 1);
                     var pickup = ItemPickup.Spawn(new ItemStack(entry.item, amount),
                         RestingPosition(entry.item.WorldPrefab, ground, rotation), rotation, Vector3.zero,

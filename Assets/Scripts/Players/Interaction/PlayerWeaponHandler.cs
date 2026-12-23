@@ -278,12 +278,16 @@ namespace RUSH.Players.Interaction
 
         private void BeginHeldItemUse()
         {
-            if (selected == null || !selected.Definition.IsUsable || pendingItemUse != null)
+            if (selected == null || pendingItemUse != null)
+                return;
+
+            bool melee = selected.Definition is MeleeWeaponDefinition;
+            if (!melee && !selected.Definition.IsUsable)
                 return;
 
             if (arms.PlayItemUse())
                 pendingItemUse = selected;
-            else
+            else if (!melee)
                 itemActions.Use(hands, selected);
         }
 
@@ -291,7 +295,12 @@ namespace RUSH.Players.Interaction
         {
             InventoryItem item = pendingItemUse;
             pendingItemUse = null;
-            if (item != null && item == selected && hands.Contains(item))
+            if (item == null || item != selected || !hands.Contains(item))
+                return;
+
+            if (item.Definition is MeleeWeaponDefinition melee)
+                melee.Strike(AimRay, gameObject);
+            else
                 itemActions.Use(hands, item);
         }
 
