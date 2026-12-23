@@ -4,6 +4,7 @@ using RUSH.Core.Combat;
 using RUSH.Items.Crafting;
 using RUSH.Items.Definitions;
 using RUSH.Players;
+using RUSH.Players.Animation;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
 using ItemInventory = RUSH.Items.Inventory.Inventory;
@@ -31,6 +32,7 @@ namespace RUSH.UI.Crafting
         [SerializeField] private Button craftButton;
         [SerializeField] private Button closeButton;
 
+        [SerializeField] private AudioClip craftClip;
         [SerializeField] private Color selectedRecipeColor = new(0.34f, 0.3f, 0.17f);
 
         private readonly List<Button> recipeButtons = new();
@@ -40,6 +42,7 @@ namespace RUSH.UI.Crafting
         private PlayerLook look;
         private PlayerMovement movement;
         private PlayerWeaponHandler weapons;
+        private PlayerArms arms;
         private CraftingTable table;
         private CraftingRecipe selected;
 
@@ -54,6 +57,7 @@ namespace RUSH.UI.Crafting
                 look = owner.GetComponent<PlayerLook>();
                 movement = owner.GetComponent<PlayerMovement>();
                 weapons = owner.GetComponent<PlayerWeaponHandler>();
+                arms = owner.GetComponentInChildren<PlayerArms>(true);
             }
 
             panel.SetActive(false);
@@ -204,6 +208,8 @@ namespace RUSH.UI.Crafting
             CraftingStatus status = selected.TryCraft(inventory);
             if (status == CraftingStatus.Ready)
             {
+                if (arms != null)
+                    arms.PlayClip(craftClip);
                 string nextStatus = feedback.text;
                 feedback.text = $"Создано: {result.Definition.DisplayName} ×{result.Count}";
                 if (!string.IsNullOrEmpty(nextStatus))

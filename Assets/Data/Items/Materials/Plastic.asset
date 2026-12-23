@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: Plastic
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.ItemDefinition
   displayName: "\u041F\u043B\u0430\u0441\u0442\u0438\u043A"
-  description: "\u041F\u043B\u0430\u0441\u0442\u0438\u043A\u043E\u0432\u044B\u0435 \u043E\u0431\u043B\u043E\u043C\u043A\u0438 \u0434\u043B\u044F \u043A\u0440\u0430\u0444\u0442\u0430."
+  description: 
   icon: {fileID: 21300000, guid: 0aacd58b1414b694f8caa9038ac525c8, type: 3}
   maxStack: 20
   size: {x: 1, y: 1}
   worldPrefab: {fileID: 7648888581782660009, guid: f94d994f88f1c654c86e74ae8249a2f6, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}

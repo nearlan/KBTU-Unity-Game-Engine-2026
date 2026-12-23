@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: Weapon_AR01
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponItemDefinition
   displayName: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442"
-  description: "\u0428\u0442\u0443\u0440\u043C\u043E\u0432\u0430\u044F \u0432\u0438\u043D\u0442\u043E\u0432\u043A\u0430 \u043F\u043E\u0434 \u043F\u0430\u0442\u0440\u043E\u043D\u044B 5.56."
+  description: 
   icon: {fileID: 21300000, guid: b4b6ed7980bc4524991e10d8befc7504, type: 3}
   maxStack: 1
   size: {x: 2, y: 1}
   worldPrefab: {fileID: 0}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cc42c8120b66164cb80ba9ca55fd111, type: 3}
+  m_Name: Compensator
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.WeaponAttachmentDefinition
+  displayName: "\u0414\u0443\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u043C\u043E\u0437"
+  description: "\u0413\u0430\u0441\u0438\u0442 \u043E\u0442\u0434\u0430\u0447\u0443. \u0414\u043B\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0430 \u0438 \u043F\u0438\u0441\u0442\u043E\u043B\u0435\u0442\u0430."
+  icon: {fileID: 21300000, guid: ce01a81da9516cd4fb6b753318c50627, type: 3}
+  maxStack: 1
+  size: {x: 1, y: 1}
+  worldPrefab: {fileID: 4980136099472021373, guid: 2dbfda6078c22214e99f9330df97ab20, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}
+  slot: 0
+  view: {fileID: 2611302813211298213, guid: 17edc43432660a44cb8b6487f8a21f5e, type: 3}
+  fits:
+  - weapon: {fileID: 11400000, guid: 2592b999fbda5774cbe2c803d64fbb99, type: 2}
+    scale: 1
+    fireClip: {fileID: 0}
+  - weapon: {fileID: 11400000, guid: a000daee59fc2404e992e6a0456734cb, type: 2}
+    scale: 0.9
+    fireClip: {fileID: 0}
+  attachClip: {fileID: 8300000, guid: 2eb467890cf414842b567c358d55630b, type: 3}
+  detachClip: {fileID: 8300000, guid: 34becf59be30d1a4b95ff7cbab986b19, type: 3}
+  damageMultiplier: 1
+  spreadMultiplier: 1
+  recoilMultiplier: 0.65
+  hipRecoilMultiplier: 1
+  extraRounds: 0
+  hidesMuzzleFlash: 0
+  muzzleLength: 0.06
+  opticHeight: 0
+  aimFieldOfView: 50
+  armsFieldOfView: 60

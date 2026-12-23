@@ -74,6 +74,7 @@ namespace RUSH.Players.Interaction
         }
 
         public bool IsAiming { get; private set; }
+        public bool IsReloading => isReloading;
         public bool IsBusy => isReloading || isInspecting || pendingItemUse != null;
         public bool IsFiring => CurrentWeapon != null && !InputBlocked && input.AttackHeld && CurrentWeapon.HasAmmunition;
         public bool HasUnlimitedAmmunition => CurrentWeapon != null && CurrentWeapon.AmmoType == null;

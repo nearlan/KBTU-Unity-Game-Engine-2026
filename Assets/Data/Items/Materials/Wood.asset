@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: Wood
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.ItemDefinition
   displayName: "\u0414\u0435\u0440\u0435\u0432\u043E"
-  description: "\u0414\u0435\u0440\u0435\u0432\u044F\u043D\u043D\u044B\u0435 \u043E\u0431\u0440\u0435\u0437\u043A\u0438 \u0434\u043B\u044F \u043A\u0440\u0430\u0444\u0442\u0430."
+  description: 
   icon: {fileID: 21300000, guid: 5fd9a146e4b6dc64381a51b3bb42a0e9, type: 3}
   maxStack: 20
   size: {x: 1, y: 1}
   worldPrefab: {fileID: 5117550442402008543, guid: 119e06e429e624d48b4654acdd630fca, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}

@@ -147,7 +147,7 @@ namespace RUSH.Players.Animation
         public void PlayWeaponSound(WeaponSoundType type)
         {
             if (Weapon != null)
-                PlayClip(Weapon.Sounds.Get(type));
+                PlayClip(Weapon.GetSound(type));
         }
 
         public void PlayClip(AudioClip clip, float volume = 1f)

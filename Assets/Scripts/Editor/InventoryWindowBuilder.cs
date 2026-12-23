@@ -1,4 +1,5 @@
 using RUSH.Core.Combat;
+using RUSH.Items.Definitions;
 using RUSH.Items.Inventory;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
@@ -25,6 +26,9 @@ namespace RUSH.Editor
         private const float DetailsWidth = 328f;
         private const float DetailsHeight = 490f;
         private const float DetailsTop = ContentTop - 45f;
+        private const float DetailsPadding = 19f;
+        private const float AttachmentsHeight = 118f;
+        private const float AttachmentSlotSize = 62f;
 
         private static readonly Color PanelColor = new(0.07f, 0.08f, 0.07f, 0.94f);
         private static readonly Color DimColor = new(0f, 0f, 0f, 0.55f);
@@ -40,6 +44,14 @@ namespace RUSH.Editor
 
         private static readonly string[] HandTitles = { "ОСНОВНОЕ", "ЗАПАСНОЕ" };
 
+        private static readonly (AttachmentSlot Slot, string Title)[] AttachmentSlots =
+        {
+            (AttachmentSlot.Muzzle, "Дуло"),
+            (AttachmentSlot.Optic, "Прицел"),
+            (AttachmentSlot.Magazine, "Магазин"),
+            (AttachmentSlot.Laser, "Лазер")
+        };
+
         private static float Step => CellSize + CellSpacing;
 
         [MenuItem("Tools/RUSH/Build Inventory Window")]
@@ -47,6 +59,12 @@ namespace RUSH.Editor
         {
             HudPrefab.Edit(root => Build(root));
             Debug.Log("[InventoryWindowBuilder] Inventory window rebuilt in " + HudPrefab.PlayerPath);
+        }
+
+        [MenuItem("Tools/RUSH/Add Weapon Attachment Slots")]
+        public static void AddAttachmentSlotsToPlayerPrefab()
+        {
+            HudPrefab.Edit(root => AddAttachmentSlots(root.GetComponentInChildren<InventoryWindow>(true), root));
         }
 
         public static InventoryWindow Build(GameObject playerRoot)
@@ -133,6 +151,7 @@ namespace RUSH.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
 
             AddItemDetails(view);
+            AddAttachmentSlots(view, playerRoot);
             return view;
         }
 
@@ -161,7 +180,7 @@ namespace RUSH.Editor
             RectTransform content = CreateRect("Content", card.transform);
             Stretch(content);
 
-            const float padding = 19f;
+            const float padding = DetailsPadding;
             const float contentWidth = DetailsWidth - 2f * padding;
             Image preview = CreateImage("Preview", content, LoadHudSprite("Box_Medium_02"), PanelColor, 2f);
             Place(preview.rectTransform, new Vector2(padding, -18f), new Vector2(contentWidth, 150f));
@@ -221,6 +240,67 @@ namespace RUSH.Editor
             SerializedObject itemView = new(template.GetComponent<InventoryItemView>());
             itemView.FindProperty("inspectedMarker").objectReferenceValue = inspected.gameObject;
             itemView.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static void AddAttachmentSlots(InventoryWindow view, GameObject playerRoot)
+        {
+            SerializedObject window = new(view);
+            window.FindProperty("customizer").objectReferenceValue = Require<PlayerWeaponCustomizer>(playerRoot);
+            window.ApplyModifiedPropertiesWithoutUndo();
+
+            var details = (InventoryItemDetails)window.FindProperty("details").objectReferenceValue;
+            SerializedObject detailsView = new(details);
+            var useButton = (Button)detailsView.FindProperty("useButton").objectReferenceValue;
+            detailsView.FindProperty("useLabel").objectReferenceValue = useButton.GetComponentInChildren<TMP_Text>(true);
+            SerializedProperty attachmentsProperty = detailsView.FindProperty("attachments");
+            if (attachmentsProperty.objectReferenceValue == null)
+                attachmentsProperty.objectReferenceValue = CreateAttachments(view, details);
+            detailsView.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static WeaponAttachmentsView CreateAttachments(InventoryWindow view, InventoryItemDetails details)
+        {
+            var card = (RectTransform)details.transform;
+            float top = card.sizeDelta.y;
+            card.sizeDelta += new Vector2(0f, AttachmentsHeight);
+            var panel = (RectTransform)new SerializedObject(view).FindProperty("panel").objectReferenceValue;
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, Mathf.Max(panel.sizeDelta.y, DetailsTop + card.sizeDelta.y + Margin));
+
+            float width = DetailsWidth - 2f * DetailsPadding;
+            RectTransform root = CreateRect("WeaponAttachments", card.Find("Content"));
+            Place(root, new Vector2(DetailsPadding, -top), new Vector2(width, AttachmentsHeight - 10f));
+            TMP_Text title = CreateText("Title", root, "ОБВЕСЫ · КЛИК - СНЯТЬ", "Bold", 19f, AccentColor, TextAlignmentOptions.Left);
+            Place(title.rectTransform, Vector2.zero, new Vector2(width, 22f));
+
+            WeaponAttachmentsView attachments = root.gameObject.AddComponent<WeaponAttachmentsView>();
+            SerializedObject so = new(attachments);
+            SerializedProperty slots = so.FindProperty("slots");
+            slots.arraySize = AttachmentSlots.Length;
+            float step = (width - AttachmentSlotSize) / (AttachmentSlots.Length - 1);
+            for (int i = 0; i < AttachmentSlots.Length; i++)
+            {
+                Image background = CreateImage($"Slot_{AttachmentSlots[i].Slot}", root, LoadHudSprite("Box_Medium_02"), ItemColor, 2.5f);
+                Place(background.rectTransform, new Vector2(i * step, -26f), new Vector2(AttachmentSlotSize, AttachmentSlotSize));
+                Button button = background.gameObject.AddComponent<Button>();
+                button.targetGraphic = background;
+                Image icon = CreateImage("Icon", background.transform, null, Color.white);
+                Stretch(icon.rectTransform, 6f);
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                icon.enabled = false;
+                TMP_Text label = CreateText("Label", background.transform, AttachmentSlots[i].Title, "Body", 17f, MutedTextColor,
+                    TextAlignmentOptions.Center);
+                Place(label.rectTransform, new Vector2(-8f, -AttachmentSlotSize - 1f), new Vector2(AttachmentSlotSize + 16f, 19f));
+
+                SerializedProperty slot = slots.GetArrayElementAtIndex(i);
+                slot.FindPropertyRelative("slot").enumValueIndex = (int)AttachmentSlots[i].Slot;
+                slot.FindPropertyRelative("root").objectReferenceValue = background.gameObject;
+                slot.FindPropertyRelative("button").objectReferenceValue = button;
+                slot.FindPropertyRelative("icon").objectReferenceValue = icon;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return attachments;
         }
 
         private static Button CreateAction(string name, string label, Transform parent, Color background, Color textColor)

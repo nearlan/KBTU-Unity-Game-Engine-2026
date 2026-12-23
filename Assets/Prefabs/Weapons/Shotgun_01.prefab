@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 7784144954809275343}
   - component: {fileID: 9066001837245468880}
   - component: {fileID: 8711844176747791591}
+  - component: {fileID: 517645151318570495}
   m_Layer: 0
   m_Name: Shotgun_01
   m_TagString: Untagged
@@ -692,6 +693,10 @@ Transform:
   - {fileID: 3070582696733533288}
   - {fileID: 9024941098030089207}
   - {fileID: 6821387284742213088}
+  - {fileID: 7805662110318816028}
+  - {fileID: 8982961773120810785}
+  - {fileID: 4876040409213828569}
+  - {fileID: 118903177792783639}
   m_Father: {fileID: 8072103421310714128}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8791381291424274888
@@ -724,5 +729,159 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5840388640470084779}
+  m_Father: {fileID: 7288132495040811030}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &50203242031660845
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7805662110318816028}
+  m_Layer: 0
+  m_Name: MOUNT_Muzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7805662110318816028
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 50203242031660845}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: 0, y: -0.64716494, z: 0.059114955}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7288132495040811030}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &517645151318570495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 132861126221128108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92b7010d55fcb1b44b0ad4e68b1cda0a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RUSH.Weapons.Attachments.WeaponAttachments
+  mounts:
+  - slot: 0
+    socket: {fileID: 7805662110318816028}
+    defaultPart: {fileID: 0}
+    sightHeight: 0
+  - slot: 1
+    socket: {fileID: 8982961773120810785}
+    defaultPart: {fileID: 0}
+    sightHeight: 0.0107
+  - slot: 2
+    socket: {fileID: 4876040409213828569}
+    defaultPart: {fileID: 0}
+    sightHeight: 0
+  - slot: 3
+    socket: {fileID: 118903177792783639}
+    defaultPart: {fileID: 0}
+    sightHeight: 0
+  muzzleFlash: {fileID: 2237324435172617264}
+--- !u!1 &757400530154702375
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4876040409213828569}
+  m_Layer: 0
+  m_Name: MOUNT_Magazine
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4876040409213828569
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 757400530154702375}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: 0, y: -0.55716497, z: 0.02861493}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7288132495040811030}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6357955891505792207
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8982961773120810785}
+  m_Layer: 0
+  m_Name: MOUNT_Optic
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8982961773120810785
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6357955891505792207}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.70685935, y: -0, z: -0, w: 0.7073542}
+  m_LocalPosition: {x: 0, y: -0.065165, z: 0.08221499}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7288132495040811030}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7611941378480721463
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 118903177792783639}
+  m_Layer: 0
+  m_Name: MOUNT_Laser
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &118903177792783639
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7611941378480721463}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.50000006, y: -0.50000006, z: 0.49999997, w: 0.49999997}
+  m_LocalPosition: {x: -0.0112, y: -0.48516494, z: 0.059114926}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 7288132495040811030}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

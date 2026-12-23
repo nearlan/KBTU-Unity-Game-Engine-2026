@@ -48,6 +48,7 @@ namespace RUSH.Saving
         public int ammunition;
         public Vector2Int position;
         public bool rotated;
+        public List<string> attachments;
     }
 
     [Serializable]
@@ -93,5 +94,6 @@ namespace RUSH.Saving
         public int ammunition;
         public Vector3 position;
         public Quaternion rotation;
+        public List<string> attachments;
     }
 }

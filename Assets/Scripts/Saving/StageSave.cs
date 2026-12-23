@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RUSH.Core.Combat;
 using RUSH.Enemies.Common;
@@ -163,7 +164,8 @@ namespace RUSH.Saving
                     id = weapon.ItemDefinition.name,
                     ammunition = weapon.Ammunition,
                     position = weapon.transform.position,
-                    rotation = weapon.transform.rotation
+                    rotation = weapon.transform.rotation,
+                    attachments = CaptureAttachments(weapon)
                 });
             }
         }
@@ -174,14 +176,29 @@ namespace RUSH.Saving
             foreach (InventoryItem item in source.Items)
             {
                 IsKnown(item.Definition);
+                var weapon = item.Instance as Weapon;
                 result.Add(new ItemData
                 {
                     id = item.Definition.name,
                     count = item.Count,
-                    ammunition = item.Instance is Weapon weapon ? weapon.Ammunition : 0,
+                    ammunition = weapon != null ? weapon.Ammunition : 0,
                     position = item.Position,
-                    rotated = item.Rotated
+                    rotated = item.Rotated,
+                    attachments = weapon != null ? CaptureAttachments(weapon) : null
                 });
+            }
+
+            return result;
+        }
+
+        private List<string> CaptureAttachments(Weapon weapon)
+        {
+            var result = new List<string>();
+            foreach (AttachmentSlot slot in Enum.GetValues(typeof(AttachmentSlot)))
+            {
+                WeaponAttachmentDefinition attachment = weapon.Attachments.Get(slot);
+                if (attachment != null && IsKnown(attachment))
+                    result.Add(attachment.name);
             }
 
             return result;
@@ -288,7 +305,7 @@ namespace RUSH.Saving
 
             foreach (DroppedWeaponData saved in data.droppedWeapons)
             {
-                Weapon weapon = CreateWeapon(saved.id, saved.ammunition);
+                Weapon weapon = CreateWeapon(saved.id, saved.ammunition, saved.attachments);
                 if (weapon != null)
                     weapon.transform.SetPositionAndRotation(saved.position, saved.rotation);
             }
@@ -353,7 +370,7 @@ namespace RUSH.Saving
         {
             foreach (ItemData item in saved)
             {
-                Weapon weapon = CreateWeapon(item.id, item.ammunition);
+                Weapon weapon = CreateWeapon(item.id, item.ammunition, item.attachments);
                 bool added = weapon != null
                     ? weapons.RestoreWeapon(weapon, target, item.position, item.rotated)
                     : target.TryAddAt(catalog.FindItem(item.id), null, item.position, item.rotated, item.count);
@@ -367,13 +384,22 @@ namespace RUSH.Saving
             }
         }
 
-        private Weapon CreateWeapon(string id, int ammunition)
+        private Weapon CreateWeapon(string id, int ammunition, List<string> attachments)
         {
             Weapon prefab = catalog.FindWeapon(id);
             if (prefab == null)
                 return null;
 
             Weapon weapon = Instantiate(prefab);
+            if (attachments != null)
+            {
+                foreach (string attachment in attachments)
+                {
+                    if (!weapon.Attachments.Install(catalog.FindItem(attachment) as WeaponAttachmentDefinition))
+                        Debug.LogWarning($"[StageSave] Could not restore '{attachment}' on '{id}'.", this);
+                }
+            }
+
             weapon.FillAmmunition(ammunition - weapon.Ammunition);
             return weapon;
         }

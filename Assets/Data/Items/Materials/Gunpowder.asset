@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: Gunpowder
   m_EditorClassIdentifier: Assembly-CSharp::RUSH.Items.Definitions.ItemDefinition
   displayName: "\u041F\u043E\u0440\u043E\u0445"
-  description: "\u0411\u0430\u043D\u043E\u0447\u043A\u0430 \u043F\u043E\u0440\u043E\u0445\u0430 \u0434\u043B\u044F \u043A\u0440\u0430\u0444\u0442\u0430."
+  description: 
   icon: {fileID: 21300000, guid: c06bb8d746dca1d4cb0b2064e9bd9d82, type: 3}
   maxStack: 20
   size: {x: 1, y: 1}
   worldPrefab: {fileID: 5305899763918757724, guid: 0a699c12e9db93d4eb8ddd3e08b126dd, type: 3}
+  heldModel: {fileID: 0}
+  heldRotation: {x: 0, y: 0, z: 0}
+  heldOffset: {x: 0, y: 0, z: 0}
+  heldController: {fileID: 0}

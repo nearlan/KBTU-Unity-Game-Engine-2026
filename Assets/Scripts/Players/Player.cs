@@ -3,6 +3,7 @@ using RUSH.Players.Animation;
 using RUSH.Players.Interaction;
 using RUSH.Players.Movement;
 using RUSH.Weapons;
+using RUSH.Weapons.Attachments;
 using UnityEngine;
 
 namespace RUSH.Players
@@ -40,13 +41,27 @@ namespace RUSH.Players
 
             movement.IsAiming = isAiming;
             movement.SprintBlocked = isAiming || weapons.IsBusy || weapons.IsFiring;
-            look.SetAiming(isAiming);
+            UpdateSight(isAiming);
             arms.UpdateLocomotion(movement.MoveAmount, movement.IsSprinting, isAiming);
+        }
+
+        private void UpdateSight(bool isAiming)
+        {
+            AimView? view = null;
+            if (weapons.CurrentWeapon != null)
+            {
+                WeaponAttachments attachments = weapons.CurrentWeapon.Attachments;
+                attachments.SetAiming(isAiming);
+                if (attachments.TryGetAimView(out AimView optic))
+                    view = optic;
+            }
+
+            look.SetAiming(isAiming, view);
         }
 
         private void HandleWeaponFired(Weapon weapon)
         {
-            look.AddRecoil(weapon.Recoil.EvaluateKick(weapons.IsAiming, movement.IsCrouching));
+            look.AddRecoil(weapon.EvaluateKick(weapons.IsAiming, movement.IsCrouching));
         }
 
         protected override void Die(DamageInfo killingBlow)
